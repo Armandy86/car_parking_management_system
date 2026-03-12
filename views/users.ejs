@@ -1,0 +1,59 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Users</h1>
+
+<div class="card">
+  <h2>Create User</h2>
+  <form method="POST" action="/users" class="grid grid-3">
+    <div><label>First Name</label><input name="first_name" required /></div>
+    <div><label>Middle Name</label><input name="middle_name" /></div>
+    <div><label>Last Name</label><input name="last_name" required /></div>
+    <div><label>Email Address</label><input type="email" name="email_address" required /></div>
+    <div>
+      <label>Role</label>
+      <select name="role" required>
+        <option value="staff">Staff</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div><label>Password (min 8 chars)</label><input type="password" name="password" minlength="8" required /></div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Create User</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>User Accounts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach((user) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= user.user_id %></td>
+            <td><strong><%= user.first_name %> <%= user.middle_name || "" %> <%= user.last_name %></strong></td>
+            <td><%= user.email_address %></td>
+            <td>
+              <span class="badge badge-<%= user.role === 'admin' ? 'purple' : 'gray' %>">
+                <%= user.role %>
+              </span>
+            </td>
+            <td style="color:var(--muted);"><%= user.created_at %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

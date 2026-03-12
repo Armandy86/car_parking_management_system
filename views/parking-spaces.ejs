@@ -1,0 +1,172 @@
+<%- include("partials/header", { title }) %>
+
+<%
+  const sMap = {};
+  slots.forEach(slot => {
+    const m = slot.slot_number.match(/^([A-Za-z]+)/);
+    const k = m ? m[1].toUpperCase() : 'X';
+    if (!sMap[k]) sMap[k] = [];
+    sMap[k].push(slot);
+  });
+  const sKeys = Object.keys(sMap).sort();
+
+  const colorMap = {
+    red: '#ef4444', blue: '#3b82f6', black: '#1e293b', white: '#e2e8f0',
+    silver: '#94a3b8', gray: '#6b7280', grey: '#6b7280', yellow: '#f59e0b',
+    green: '#22c55e', brown: '#92400e', orange: '#f97316', purple: '#7c3aed',
+    pink: '#ec4899', beige: '#d4a574', maroon: '#9f1239', navy: '#1e3a5f'
+  };
+%>
+
+<div class="pm-page">
+
+  <!-- Top bar -->
+  <div class="pm-topbar">
+    <div class="pm-floor-group">
+      <span class="pm-floor-lbl">Floor</span>
+      <div class="pm-tabs">
+        <button class="pm-tab pm-tab-on">B1</button>
+        <button class="pm-tab" disabled>B2</button>
+        <button class="pm-tab" disabled>B3</button>
+        <button class="pm-tab" disabled>B4</button>
+        <button class="pm-tab" disabled>B5</button>
+      </div>
+    </div>
+    <div class="pm-counts">
+      <span><strong><%= filledCount %></strong> Filled</span>
+      <span><strong><%= emptyCount %></strong> Empty</span>
+    </div>
+    <a class="pm-action-btn" href="/records">Check In / Check Out</a>
+  </div>
+
+  <!-- Map board -->
+  <div class="pm-map-outer">
+    <span class="pm-entry-tag">Entry</span>
+    <span class="pm-exit-tag">Exit</span>
+
+    <div class="pm-scroll-inner">
+      <% if (sKeys.length === 0) { %>
+        <p class="pm-no-slots">
+          No parking slots configured yet. Add slots in the
+          <a href="/slots">Parking Slots</a> module first.
+        </p>
+      <% } else { %>
+        <div class="pm-sections-row">
+          <% sKeys.forEach((key, idx) => { %>
+
+            <% if (idx > 0) { %>
+              <div class="pm-drive-lane">
+                <span class="pm-darr">&#8595;</span>
+                <span class="pm-darr">&#8593;</span>
+              </div>
+            <% } %>
+
+            <div class="pm-section-block">
+              <% sMap[key].forEach(slot => { %>
+                <%
+                  const occ = !!slot.record_id;
+                  const maint = slot.slot_status === 'maintenance';
+                  const raw = slot.color ? slot.color.toLowerCase().trim() : '';
+                  const bodyFill = colorMap[raw] || (raw ? raw : '#475569');
+                  const isLight = ['white', 'beige', 'yellow', 'silver'].includes(raw);
+                  const windowFill = isLight ? '#7dd3fc' : '#bae6fd';
+                %>
+                <div
+                  class="pm-cell <%= occ ? 'pm-occ' : maint ? 'pm-maint' : 'pm-avail' %>"
+                  <% if (occ) { %>
+                  data-tip="<%= slot.record_id %>|<%= slot.plate_number %>|<%= slot.owner_name %>|<%= slot.color %>|<%= slot.entry_time %>"
+                  <% } %>
+                >
+                  <% if (occ) { %>
+                    <svg class="pm-car" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <!-- Body -->
+                      <rect x="5" y="7" width="46" height="68" rx="10" fill="<%= bodyFill %>"/>
+                      <!-- Roof panel -->
+                      <rect x="10" y="17" width="36" height="36" rx="6" fill="rgba(0,0,0,0.18)"/>
+                      <!-- Front windshield -->
+                      <rect x="12" y="19" width="32" height="15" rx="4" fill="<%= windowFill %>" opacity="0.9"/>
+                      <!-- Rear window -->
+                      <rect x="12" y="37" width="32" height="12" rx="4" fill="<%= windowFill %>" opacity="0.55"/>
+                      <!-- Left front wheel -->
+                      <rect x="0" y="15" width="8" height="16" rx="3" fill="#0f172a"/>
+                      <!-- Right front wheel -->
+                      <rect x="48" y="15" width="8" height="16" rx="3" fill="#0f172a"/>
+                      <!-- Left rear wheel -->
+                      <rect x="0" y="52" width="8" height="16" rx="3" fill="#0f172a"/>
+                      <!-- Right rear wheel -->
+                      <rect x="48" y="52" width="8" height="16" rx="3" fill="#0f172a"/>
+                      <!-- Front bumper -->
+                      <rect x="14" y="8" width="28" height="4" rx="2" fill="rgba(255,255,255,0.28)"/>
+                      <!-- Rear bumper -->
+                      <rect x="14" y="69" width="28" height="4" rx="2" fill="rgba(0,0,0,0.22)"/>
+                      <!-- Headlights -->
+                      <rect x="13" y="9" width="10" height="4" rx="2" fill="#fef08a" opacity="0.8"/>
+                      <rect x="33" y="9" width="10" height="4" rx="2" fill="#fef08a" opacity="0.8"/>
+                    </svg>
+                    <span class="pm-cell-lbl"><%= slot.slot_number %></span>
+
+                  <% } else if (maint) { %>
+                    <span class="pm-maint-ico">&#9888;</span>
+                    <span class="pm-cell-lbl"><%= slot.slot_number %></span>
+
+                  <% } else { %>
+                    <span class="slot-avail-num"><%= slot.slot_number %></span>
+                    <span class="slot-avail-type"><%= slot.slot_type %></span>
+
+                  <% } %>
+                </div>
+              <% }) %>
+            </div>
+
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="pm-legend">
+    <div class="pm-legend-item"><span class="pm-dot pm-dot-occ"></span>Occupied (<%= filledCount %>)</div>
+    <div class="pm-legend-item"><span class="pm-dot pm-dot-avail"></span>Available (<%= emptyCount %>)</div>
+    <div class="pm-legend-item"><span class="pm-dot pm-dot-maint"></span>Maintenance (<%= maintenanceCount %>)</div>
+  </div>
+
+</div>
+
+<!-- Global hover tooltip -->
+<div class="pm-tip-global" id="pmGlobalTip"></div>
+
+<script>
+  (function () {
+    const tip = document.getElementById("pmGlobalTip");
+    document.querySelectorAll(".pm-cell.pm-occ").forEach(function (cell) {
+      cell.addEventListener("mouseenter", function () {
+        const parts = (cell.dataset.tip || "").split("|");
+        const labels = ["Record", "Plate", "Owner", "Color", "Entry"];
+        let html = "";
+        parts.forEach(function (val, i) {
+          html +=
+            '<div class="pmt-row"><span>' +
+            labels[i] +
+            "</span><strong>" +
+            val +
+            "</strong></div>";
+        });
+        tip.innerHTML = html;
+        const rect = cell.getBoundingClientRect();
+        const tipW = 220;
+        let left = rect.left + rect.width / 2 - tipW / 2 + window.scrollX;
+        let top = rect.top + window.scrollY - 8;
+        if (left < 8) left = 8;
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+        tip.classList.add("pm-tip-show");
+      });
+      cell.addEventListener("mouseleave", function () {
+        tip.classList.remove("pm-tip-show");
+      });
+    });
+  })();
+</script>
+
+<%- include("partials/footer") %>

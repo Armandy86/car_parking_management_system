@@ -1,0 +1,52 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Owners</h1>
+
+<div class="card">
+  <h2>Add Owner</h2>
+  <form method="POST" action="/owners" class="grid grid-3">
+    <div><label>First Name</label><input name="first_name" required /></div>
+    <div><label>Middle Name</label><input name="middle_name" /></div>
+    <div><label>Last Name</label><input name="last_name" required /></div>
+    <div><label>Contact Number</label><input name="contact_number" required /></div>
+    <div><label>Email Address</label><input type="email" name="email_address" /></div>
+    <div><label>Address</label><input name="address" required /></div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Save Owner</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Owner List</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Contact</th>
+          <th>Email</th>
+          <th>Address</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (owners.length === 0) { %>
+          <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:28px;">No owners yet.</td></tr>
+        <% } %>
+        <% owners.forEach((owner) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= owner.owner_id %></td>
+            <td><strong><%= owner.first_name %> <%= owner.middle_name || "" %> <%= owner.last_name %></strong></td>
+            <td><%= owner.contact_number %></td>
+            <td><%= owner.email_address || "—" %></td>
+            <td><%= owner.address %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

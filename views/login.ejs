@@ -1,0 +1,40 @@
+<%- include("partials/header", { title }) %>
+
+<div class="auth-wrap">
+  <div class="auth-brand">
+    <h1>Parking PMS</h1>
+    <p>Sign in to your account</p>
+  </div>
+
+  <div class="auth-card">
+    <form method="POST" action="/login" class="grid" style="gap: 16px;">
+      <div>
+        <label for="email_address">Email Address</label>
+        <input
+          id="email_address"
+          type="email"
+          name="email_address"
+          required
+          autocomplete="email"
+          placeholder="you@example.com"
+        />
+      </div>
+      <div>
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          name="password"
+          required
+          autocomplete="current-password"
+          placeholder="••••••••"
+        />
+      </div>
+      <button type="submit" style="margin-top: 4px;">Sign In</button>
+    </form>
+  </div>
+
+  <p class="auth-note">Default account: admin@parking.local / Admin@123</p>
+</div>
+
+<%- include("partials/footer") %>

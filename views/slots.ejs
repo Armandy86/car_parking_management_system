@@ -1,0 +1,65 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Parking Slots</h1>
+
+<div class="card">
+  <h2>Add Slot</h2>
+  <form method="POST" action="/slots" class="grid grid-3">
+    <div><label>Slot Number</label><input name="slot_number" required placeholder="e.g. A1" /></div>
+    <div>
+      <label>Slot Type</label>
+      <select name="slot_type" required>
+        <option value="car">Car</option>
+        <option value="motorcycle">Motorcycle</option>
+        <option value="van">Van</option>
+        <option value="truck">Truck</option>
+      </select>
+    </div>
+    <div>
+      <label>Initial Status</label>
+      <select name="slot_status" required>
+        <option value="available">Available</option>
+        <option value="maintenance">Maintenance</option>
+      </select>
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Save Slot</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Slot List</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Slot Number</th>
+          <th>Type</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (slots.length === 0) { %>
+          <tr><td colspan="4" style="text-align:center; color:var(--muted); padding:28px;">No slots yet.</td></tr>
+        <% } %>
+        <% slots.forEach((slot) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= slot.slot_id %></td>
+            <td><strong><%= slot.slot_number %></strong></td>
+            <td><span class="badge badge-gray"><%= slot.slot_type %></span></td>
+            <td>
+              <span class="badge badge-<%= slot.slot_status === 'available' ? 'green' : slot.slot_status === 'occupied' ? 'blue' : 'yellow' %>">
+                <%= slot.slot_status %>
+              </span>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

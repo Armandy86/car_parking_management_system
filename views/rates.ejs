@@ -1,0 +1,52 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Parking Rates</h1>
+
+<div class="card">
+  <h2>Set Rate</h2>
+  <form method="POST" action="/rates" class="grid grid-3">
+    <div>
+      <label>Vehicle Type</label>
+      <select name="vehicle_type" required>
+        <option value="car">Car</option>
+        <option value="motorcycle">Motorcycle</option>
+        <option value="van">Van</option>
+        <option value="truck">Truck</option>
+      </select>
+    </div>
+    <div>
+      <label>Hourly Rate (PHP)</label>
+      <input name="hourly_rate" type="number" step="0.01" min="0" required placeholder="e.g. 50.00" />
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Save Rate</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Rate List</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Vehicle Type</th>
+          <th>Hourly Rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rates.forEach((rate) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= rate.rate_id %></td>
+            <td><span class="badge badge-gray"><%= rate.vehicle_type %></span></td>
+            <td><strong>PHP <%= Number(rate.hourly_rate).toFixed(2) %></strong></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

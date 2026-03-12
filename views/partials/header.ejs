@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %> | Parking Management System</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <% if (currentUser) { %>
+        <aside class="sidebar">
+          <!-- Brand logo -->
+          <div class="sidebar-logo">
+            <img src="/images/logo.png" alt="Parking Management System" class="sidebar-logo-img" />
+          </div>
+          <span class="muted sidebar-user"><%= currentUser.name %> &middot; <%= currentUser.role %></span>
+          <nav>
+            <a href="/dashboard"       class="<%= currentPath === '/dashboard'       ? 'nav-active' : '' %>">Dashboard</a>
+            <a href="/owners"          class="<%= currentPath === '/owners'          ? 'nav-active' : '' %>">Owners</a>
+            <a href="/vehicles"        class="<%= currentPath === '/vehicles'        ? 'nav-active' : '' %>">Vehicles</a>
+            <a href="/slots"           class="<%= currentPath === '/slots'           ? 'nav-active' : '' %>">Parking Slots</a>
+            <a href="/rates"           class="<%= currentPath === '/rates'           ? 'nav-active' : '' %>">Rates</a>
+            <a href="/records"         class="<%= currentPath === '/records'         ? 'nav-active' : '' %>">Parking Records</a>
+            <% if (currentUser.role === "admin") { %>
+              <a href="/users"         class="<%= currentPath === '/users'           ? 'nav-active' : '' %>">Users</a>
+            <% } %>
+          </nav>
+          <div class="sidebar-footer">
+            <form method="POST" action="/logout">
+              <button type="submit">Logout</button>
+            </form>
+          </div>
+        </aside>
+      <% } %>
+      <main class="<%= currentUser ? 'main-panel' : 'auth-panel' %>">
+        <% if (flash) { %>
+          <div class="alert <%= flash.type === 'error' ? 'alert-error' : 'alert-success' %>">
+            <%= flash.message %>
+          </div>
+        <% } %>

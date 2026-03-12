@@ -1,0 +1,120 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Parking Records</h1>
+
+<div class="card">
+  <h2>Vehicle Check-In</h2>
+  <form method="POST" action="/records/check-in" class="grid grid-3">
+    <div>
+      <label>Vehicle</label>
+      <select name="vehicle_id" required>
+        <option value="">Select vehicle</option>
+        <% vehicles.forEach((vehicle) => { %>
+          <option value="<%= vehicle.vehicle_id %>">
+            <%= vehicle.plate_number %> — <%= vehicle.vehicle_type %> (<%= vehicle.owner_name %>)
+          </option>
+        <% }) %>
+      </select>
+    </div>
+    <div>
+      <label>Available Slot</label>
+      <select name="slot_id" required>
+        <option value="">Select slot</option>
+        <% slots.forEach((slot) => { %>
+          <option value="<%= slot.slot_id %>"><%= slot.slot_number %> — <%= slot.slot_type %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Check In</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Active Parking</h2>
+  <% if (activeRecords.length === 0) { %>
+    <p style="color:var(--muted); font-size:14px;">No vehicles currently parked.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Record</th>
+            <th>Plate Number</th>
+            <th>Type</th>
+            <th>Slot</th>
+            <th>Entry Time</th>
+            <th>Check Out</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% activeRecords.forEach((record) => { %>
+            <tr>
+              <td style="color:var(--muted);">#<%= record.record_id %></td>
+              <td><strong><%= record.plate_number %></strong></td>
+              <td><span class="badge badge-gray"><%= record.vehicle_type %></span></td>
+              <td><%= record.slot_number %></td>
+              <td><%= record.entry_time %></td>
+              <td>
+                <form method="POST" action="/records/check-out/<%= record.record_id %>" style="display:flex; gap:8px; align-items:center;">
+                  <select name="payment_method" required style="width:120px; padding:7px 10px; font-size:13px;">
+                    <option value="cash">Cash</option>
+                    <option value="gcash">GCash</option>
+                    <option value="card">Card</option>
+                  </select>
+                  <input name="reference_no" placeholder="Reference #" style="width:120px; padding:7px 10px; font-size:13px;" />
+                  <button type="submit" style="width:auto; padding:7px 16px; font-size:13px; border-radius:8px;">
+                    Check Out
+                  </button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>Completed Records</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Record</th>
+          <th>Plate Number</th>
+          <th>Slot</th>
+          <th>Entry</th>
+          <th>Exit</th>
+          <th>Fee</th>
+          <th>Payment</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (completedRecords.length === 0) { %>
+          <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No completed records yet.</td></tr>
+        <% } %>
+        <% completedRecords.forEach((record) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= record.record_id %></td>
+            <td><strong><%= record.plate_number %></strong></td>
+            <td><%= record.slot_number %></td>
+            <td><%= record.entry_time %></td>
+            <td><%= record.exit_time %></td>
+            <td><strong>PHP <%= Number(record.total_fee || 0).toFixed(2) %></strong></td>
+            <td>
+              <span class="badge badge-<%= record.payment_method === 'gcash' ? 'blue' : record.payment_method === 'card' ? 'purple' : 'gray' %>">
+                <%= record.payment_method || "—" %>
+              </span>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

@@ -1,0 +1,450 @@
+<%- include("partials/header", { title }) %>
+
+<%
+  const sMap = {};
+  mapSlots.forEach(slot => {
+    const m = slot.slot_number.match(/^([A-Za-z]+)/);
+    const k = m ? m[1].toUpperCase() : "X";
+    if (!sMap[k]) sMap[k] = [];
+    sMap[k].push(slot);
+  });
+  const sKeys = Object.keys(sMap).sort();
+
+  const colorMap = {
+    red:"#ef4444", blue:"#3b82f6", black:"#1e293b", white:"#e2e8f0",
+    silver:"#94a3b8", gray:"#6b7280", grey:"#6b7280", yellow:"#f59e0b",
+    green:"#22c55e", brown:"#92400e", orange:"#f97316", purple:"#7c3aed",
+    pink:"#ec4899", beige:"#d4a574", maroon:"#9f1239", navy:"#1e3a5f"
+  };
+%>
+
+<div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
+  <h1 class="page-title" style="margin-bottom:0;">Dashboard</h1>
+  <div id="live-clock" style="text-align:right; line-height:1.3;">
+    <div id="lc-time" style="font-size:22px; font-weight:700; color:var(--text); letter-spacing:-0.5px; font-variant-numeric:tabular-nums;"></div>
+    <div id="lc-date" style="font-size:12px; color:var(--muted); font-weight:500;"></div>
+  </div>
+</div>
+
+<!-- Stats ---------------------------------------------------------->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">Owners</div>
+    <div class="stat-value"><%= stats.owners_count %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Vehicles</div>
+    <div class="stat-value blue"><%= stats.vehicles_count %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Parking Slots</div>
+    <div class="stat-value purple"><%= stats.slots_count %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Currently Parked</div>
+    <div class="stat-value green"><%= stats.currently_parked %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Revenue</div>
+    <div class="stat-value orange" style="font-size:19px; margin-top:10px;">
+      PHP <%= Number(stats.total_revenue || 0).toFixed(2) %>
+    </div>
+  </div>
+</div>
+
+<!-- Parking Map ----------------------------------------------------->
+<div class="card" style="padding:0; overflow:hidden;">
+
+  <!-- Card header -->
+  <div style="padding:20px 24px 18px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line-light);">
+    <div>
+      <h2 style="margin-bottom:3px;">Parking Spaces</h2>
+      <p style="font-size:13px; color:var(--muted); margin:0;">
+        
+      </p>
+    </div>
+    <div style="display:flex; gap:18px; font-size:14px; color:var(--text-2); white-space:nowrap; padding-top:4px;">
+      <span><strong style="color:#22c55e;"><%= filledCount %></strong> Filled</span>
+      <span><strong><%= emptyCount %></strong> Empty</span>
+      <% if (maintenanceCount > 0) { %>
+        <span><strong style="color:#f59e0b;"><%= maintenanceCount %></strong> Maintenance</span>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Aerial parking lot -->
+  <div style="padding:20px 24px 20px;">
+    <% if (mapSlots.length === 0) { %>
+      <p style="text-align:center; color:var(--muted); padding:28px 0; font-size:14px;">
+        No parking slots configured yet.
+        <a href="/slots" style="color:var(--accent);">Add slots here.</a>
+      </p>
+    <% } else { %>
+      <%
+        const half      = Math.ceil(mapSlots.length / 2);
+        const topRow    = mapSlots.slice(0, half);
+        const bottomRow = mapSlots.slice(half);
+      %>
+
+      <div class="pmap-outer">
+
+        <!-- Top curb -->
+        <div class="pmap-curb pmap-curb-top"></div>
+
+        <!-- Top row: cars face inward (nose toward lane = nose down) -->
+        <div class="pmap-row pmap-row-top">
+          <% topRow.forEach(slot => { %>
+            <%
+              const occ        = !!slot.record_id;
+              const maint      = slot.slot_status === "maintenance";
+              const raw        = slot.color ? slot.color.toLowerCase().trim() : "";
+              const bodyFill   = colorMap[raw] || (raw || "#475569");
+              const isLight    = ["white","beige","yellow","silver"].includes(raw);
+              const windowFill = isLight ? "#7dd3fc" : "#bae6fd";
+            %>
+            <div class="pmap-slot <%= occ ? 'pmap-occ' : maint ? 'pmap-maint' : 'pmap-empty' %>"
+              <% if (occ) { %>
+                data-record-id="<%= slot.record_id %>"
+                data-plate="<%= slot.plate_number %>"
+                data-owner="<%= slot.owner_name %>"
+                data-entry="<%= slot.entry_time %>"
+                data-tip="<%= slot.record_id %>|<%= slot.plate_number %>|<%= slot.owner_name %>|<%= (slot.brand || slot.vehicle_type) %>|<%= slot.color %>|<%= slot.entry_time %>"
+              <% } else if (!maint) { %>
+                data-slot-id="<%= slot.slot_id %>"
+                data-slot-number="<%= slot.slot_number %>"
+                data-slot-type="<%= slot.slot_type %>"
+              <% } %>
+            >
+              <% if (occ) { %>
+                <svg class="pmap-car" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="5" y="7"  width="46" height="68" rx="10" fill="<%= bodyFill %>"/>
+                  <rect x="10" y="17" width="36" height="36" rx="6"  fill="rgba(0,0,0,0.2)"/>
+                  <rect x="12" y="19" width="32" height="15" rx="4"  fill="<%= windowFill %>" opacity="0.9"/>
+                  <rect x="12" y="37" width="32" height="12" rx="4"  fill="<%= windowFill %>" opacity="0.5"/>
+                  <rect x="0"  y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                  <rect x="48" y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                  <rect x="0"  y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                  <rect x="48" y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                  <rect x="14" y="8"  width="28" height="3"  rx="1.5" fill="rgba(255,255,255,0.3)"/>
+                  <rect x="13" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+                  <rect x="33" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+                  <rect x="14" y="69" width="28" height="3"  rx="1.5" fill="rgba(255,0,0,0.45)"/>
+                </svg>
+                <span class="pmap-car-label">
+                  <strong><%= slot.plate_number %></strong>
+                  <% if (slot.brand) { %><em><%= slot.brand %> · <%= slot.vehicle_type %></em><% } else { %><em><%= slot.vehicle_type %></em><% } %>
+                </span>
+              <% } else if (maint) { %>
+                <div class="pmap-maint-icon">M</div>
+              <% } %>
+              <span class="pmap-num"><%= slot.slot_number %></span>
+            </div>
+          <% }) %>
+        </div>
+
+        <!-- Driving lane -->
+        <div class="pmap-lane">
+          <span class="pmap-lane-arrow">&#8592;</span>
+          <span class="pmap-lane-arrow">&#8594;</span>
+        </div>
+
+        <!-- Bottom row: cars face inward (nose toward lane = nose up) -->
+        <% if (bottomRow.length > 0) { %>
+          <div class="pmap-row pmap-row-bot">
+            <% bottomRow.forEach(slot => { %>
+              <%
+                const occ2        = !!slot.record_id;
+                const maint2      = slot.slot_status === "maintenance";
+                const raw2        = slot.color ? slot.color.toLowerCase().trim() : "";
+                const bodyFill2   = colorMap[raw2] || (raw2 || "#475569");
+                const isLight2    = ["white","beige","yellow","silver"].includes(raw2);
+                const windowFill2 = isLight2 ? "#7dd3fc" : "#bae6fd";
+              %>
+              <div class="pmap-slot <%= occ2 ? 'pmap-occ' : maint2 ? 'pmap-maint' : 'pmap-empty' %>"
+                <% if (occ2) { %>
+                  data-record-id="<%= slot.record_id %>"
+                  data-plate="<%= slot.plate_number %>"
+                  data-owner="<%= slot.owner_name %>"
+                  data-entry="<%= slot.entry_time %>"
+                  data-tip="<%= slot.record_id %>|<%= slot.plate_number %>|<%= slot.owner_name %>|<%= (slot.brand || slot.vehicle_type) %>|<%= slot.color %>|<%= slot.entry_time %>"
+                <% } else if (!maint2) { %>
+                  data-slot-id="<%= slot.slot_id %>"
+                  data-slot-number="<%= slot.slot_number %>"
+                  data-slot-type="<%= slot.slot_type %>"
+                <% } %>
+              >
+                <span class="pmap-num"><%= slot.slot_number %></span>
+                <% if (occ2) { %>
+                  <svg class="pmap-car pmap-car-flip" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="5"  y="7"  width="46" height="68" rx="10" fill="<%= bodyFill2 %>"/>
+                    <rect x="10" y="17" width="36" height="36" rx="6"  fill="rgba(0,0,0,0.2)"/>
+                    <rect x="12" y="19" width="32" height="15" rx="4"  fill="<%= windowFill2 %>" opacity="0.9"/>
+                    <rect x="12" y="37" width="32" height="12" rx="4"  fill="<%= windowFill2 %>" opacity="0.5"/>
+                    <rect x="0"  y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                    <rect x="48" y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                    <rect x="0"  y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                    <rect x="48" y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+                    <rect x="14" y="8"  width="28" height="3"  rx="1.5" fill="rgba(255,255,255,0.3)"/>
+                    <rect x="13" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+                    <rect x="33" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+                    <rect x="14" y="69" width="28" height="3"  rx="1.5" fill="rgba(255,0,0,0.45)"/>
+                  </svg>
+                  <span class="pmap-car-label">
+                    <strong><%= slot.plate_number %></strong>
+                    <% if (slot.brand) { %><em><%= slot.brand %> · <%= slot.vehicle_type %></em><% } else { %><em><%= slot.vehicle_type %></em><% } %>
+                  </span>
+                <% } else if (maint2) { %>
+                  <div class="pmap-maint-icon">M</div>
+                <% } %>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+
+        <!-- Bottom curb -->
+        <div class="pmap-curb pmap-curb-bot"></div>
+
+      </div>
+
+      <!-- Legend -->
+      <div style="display:flex; gap:18px; margin-top:14px; font-size:13px; color:var(--muted); flex-wrap:wrap;">
+        <span style="display:flex; align-items:center; gap:6px;">
+          <span style="width:12px; height:12px; border-radius:2px; background:#4ade80; display:inline-block;"></span>
+          Occupied — click to check out
+        </span>
+        <span style="display:flex; align-items:center; gap:6px;">
+          <span style="width:12px; height:12px; border-radius:2px; background:#2a2a2a; border:1.5px solid #f59e0b; display:inline-block;"></span>
+          Available — click to check in
+        </span>
+        <% if (maintenanceCount > 0) { %>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span style="width:12px; height:12px; border-radius:2px; background:#78350f; display:inline-block;"></span>
+            Maintenance
+          </span>
+        <% } %>
+      </div>
+
+    <% } %>
+  </div>
+</div>
+
+<!-- Recent Activity ------------------------------------------------->
+<div class="card">
+  <h2>Recent Parking Activity</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Record</th>
+          <th>Plate Number</th>
+          <th>Slot</th>
+          <th>Entry Time</th>
+          <th>Exit Time</th>
+          <th>Total Fee</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (recentRecords.length === 0) { %>
+          <tr>
+            <td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No parking records yet.</td>
+          </tr>
+        <% } %>
+        <% recentRecords.forEach((record) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= record.record_id %></td>
+            <td><strong><%= record.plate_number %></strong></td>
+            <td><%= record.slot_number %></td>
+            <td><%= record.entry_time %></td>
+            <td><%= record.exit_time || "—" %></td>
+            <td>PHP <%= Number(record.total_fee || 0).toFixed(2) %></td>
+            <td>
+              <span class="badge badge-<%= record.status === 'parked' ? 'blue' : record.status === 'completed' ? 'green' : 'gray' %>">
+                <%= record.status %>
+              </span>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Check-In Modal -------------------------------------------------->
+<div class="modal-bd" id="checkinModal">
+  <div class="modal-box">
+    <p class="modal-tag">Check In</p>
+    <h3 class="modal-title" id="ciSlotLabel">Slot —</h3>
+    <p class="modal-sub">Select a vehicle to assign to this slot.</p>
+    <form method="POST" action="/records/check-in" class="grid" style="gap:14px; margin-top:20px;">
+      <input type="hidden" name="slot_id"     id="ciSlotId" />
+      <input type="hidden" name="redirect_to" value="/dashboard" />
+      <div>
+        <label>Vehicle</label>
+        <select name="vehicle_id" id="ciVehicleSelect" required>
+          <option value="">Select vehicle</option>
+          <% availableVehicles.forEach(v => { %>
+            <option value="<%= v.vehicle_id %>" data-type="<%= v.vehicle_type %>">
+              <%= v.plate_number %><% if (v.brand) { %> · <%= v.brand %><% } %> — <%= v.vehicle_type %> (<%= v.owner_name %>)
+            </option>
+          <% }) %>
+        </select>
+        <p class="modal-hint" id="ciHint"></p>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:4px;">
+        <button type="submit" style="flex:1;">Confirm Check In</button>
+        <button type="button" class="modal-cancel-btn" onclick="closeModal('checkinModal')" style="flex:1;">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Check-Out Modal ------------------------------------------------->
+<div class="modal-bd" id="checkoutModal">
+  <div class="modal-box">
+    <p class="modal-tag modal-tag-red">Check Out</p>
+    <h3 class="modal-title" id="coPlate">—</h3>
+    <div class="modal-info">
+      <div class="mi-row"><span>Owner</span><strong id="coOwner"></strong></div>
+      <div class="mi-row"><span>Entry Time</span><strong id="coEntry"></strong></div>
+    </div>
+    <form method="POST" id="checkoutForm" class="grid" style="gap:14px; margin-top:20px;">
+      <input type="hidden" name="redirect_to" value="/dashboard" />
+      <div>
+        <label>Payment Method</label>
+        <select name="payment_method" required>
+          <option value="cash">Cash</option>
+          <option value="gcash">GCash</option>
+          <option value="card">Card</option>
+        </select>
+      </div>
+      <div>
+        <label>Reference Number <span style="color:var(--muted); font-weight:400;">(optional)</span></label>
+        <input name="reference_no" placeholder="e.g. GCash reference number" />
+      </div>
+      <div style="display:flex; gap:10px; margin-top:4px;">
+        <button type="submit" class="btn-danger" style="flex:1;">Confirm Check Out</button>
+        <button type="button" class="modal-cancel-btn" onclick="closeModal('checkoutModal')" style="flex:1;">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Floating tooltip for occupied slots ---------------------------->
+<div class="pm-tip-global" id="pmGlobalTip"></div>
+
+<script>
+(function () {
+  /* ── Tooltip ── */
+  var tip = document.getElementById("pmGlobalTip");
+  document.querySelectorAll(".pmap-occ").forEach(function (cell) {
+    cell.addEventListener("mouseenter", function () {
+      var parts  = (cell.dataset.tip || "").split("|");
+      var labels = ["Record", "Plate", "Owner", "Brand / Type", "Color", "Entry"];
+      var html   = "";
+      parts.forEach(function (val, i) {
+        html += '<div class="pmt-row"><span>' + labels[i] + "</span><strong>" + val + "</strong></div>";
+      });
+      tip.innerHTML = html;
+      var rect = cell.getBoundingClientRect();
+      tip.style.left  = (rect.left + rect.width / 2 - 110 + window.scrollX) + "px";
+      tip.style.top   = (rect.top  + window.scrollY - 8) + "px";
+      tip.classList.add("pm-tip-show");
+    });
+    cell.addEventListener("mouseleave", function () {
+      tip.classList.remove("pm-tip-show");
+    });
+  });
+
+  /* ── Slot clicks ── */
+  document.querySelectorAll(".pmap-empty").forEach(function (cell) {
+    cell.addEventListener("click", function () {
+      openCheckin(cell.dataset.slotId, cell.dataset.slotNumber, cell.dataset.slotType);
+    });
+  });
+
+  document.querySelectorAll(".pmap-occ").forEach(function (cell) {
+    cell.addEventListener("click", function () {
+      tip.classList.remove("pm-tip-show");
+      openCheckout(cell.dataset.recordId, cell.dataset.plate, cell.dataset.owner, cell.dataset.entry);
+    });
+  });
+
+  /* ── Check-in modal ── */
+  window.openCheckin = function (slotId, slotLabel, slotType) {
+    document.getElementById("ciSlotId").value          = slotId;
+    document.getElementById("ciSlotLabel").textContent = slotLabel + " · " + slotType;
+
+    var sel      = document.getElementById("ciVehicleSelect");
+    var hint     = document.getElementById("ciHint");
+    var visCount = 0;
+    Array.from(sel.options).forEach(function (opt) {
+      if (!opt.value) { opt.hidden = false; return; }
+      opt.hidden = opt.dataset.type !== slotType;
+      if (!opt.hidden) visCount++;
+    });
+    sel.value = "";
+    hint.textContent = visCount === 0
+      ? "No available " + slotType + " vehicles. Register one in the Vehicles module."
+      : "";
+
+    document.getElementById("checkinModal").classList.add("open");
+  };
+
+  /* ── Check-out modal ── */
+  window.openCheckout = function (recordId, plate, owner, entry) {
+    document.getElementById("coPlate").textContent  = plate;
+    document.getElementById("coOwner").textContent  = owner;
+    document.getElementById("coEntry").textContent  = entry;
+    document.getElementById("checkoutForm").action  = "/records/check-out/" + recordId;
+    document.getElementById("checkoutModal").classList.add("open");
+  };
+
+  /* ── Close helpers ── */
+  window.closeModal = function (id) {
+    document.getElementById(id).classList.remove("open");
+  };
+
+  document.querySelectorAll(".modal-bd").forEach(function (bd) {
+    bd.addEventListener("click", function (e) {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal-bd.open").forEach(function (bd) {
+        bd.classList.remove("open");
+      });
+    }
+  });
+})();
+</script>
+
+<script>
+(function () {
+  var days   = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  function tick() {
+    var now  = new Date();
+    var h    = now.getHours();
+    var m    = now.getMinutes();
+    var s    = now.getSeconds();
+    var ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+
+    document.getElementById("lc-time").textContent =
+      pad(h) + ":" + pad(m) + ":" + pad(s) + " " + ampm;
+    document.getElementById("lc-date").textContent =
+      days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear();
+  }
+
+  function pad(n) { return n < 10 ? "0" + n : n; }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+
+<%- include("partials/footer") %>

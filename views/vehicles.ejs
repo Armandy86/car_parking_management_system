@@ -1,0 +1,160 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Vehicles</h1>
+
+<div class="card">
+  <h2>Add Vehicle</h2>
+  <form method="POST" action="/vehicles" class="grid grid-3">
+    <div>
+      <label>Owner</label>
+      <select name="owner_id" required>
+        <option value="">Select owner</option>
+        <% owners.forEach((owner) => { %>
+          <option value="<%= owner.owner_id %>"><%= owner.last_name %>, <%= owner.first_name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div><label>Plate Number</label><input name="plate_number" required placeholder="e.g. ABC 1234" /></div>
+    <div>
+      <label>Vehicle Type</label>
+      <select name="vehicle_type" required>
+        <option value="car">Car</option>
+        <option value="motorcycle">Motorcycle</option>
+        <option value="van">Van</option>
+        <option value="truck">Truck</option>
+      </select>
+    </div>
+    <div><label>Brand <span style="font-weight:400; color:var(--muted);">(optional)</span></label><input name="brand" placeholder="e.g. Toyota, Honda" /></div>
+    <div><label>Color</label><input name="color" required placeholder="e.g. Red" /></div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Save Vehicle</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Vehicle List</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Owner</th>
+          <th>Plate Number</th>
+          <th>Type</th>
+          <th>Brand</th>
+          <th>Color</th>
+          <th>Edit</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (vehicles.length === 0) { %>
+          <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No vehicles yet.</td></tr>
+        <% } %>
+        <% vehicles.forEach((vehicle) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= vehicle.vehicle_id %></td>
+            <td><%= vehicle.owner_name %></td>
+            <td><strong><%= vehicle.plate_number %></strong></td>
+            <td><span class="badge badge-gray"><%= vehicle.vehicle_type %></span></td>
+            <td><%= vehicle.brand || '—' %></td>
+            <td><%= vehicle.color %></td>
+            <td>
+              <button
+                type="button"
+                class="btn-edit-sm"
+                onclick="openEditVehicle(
+                  <%= vehicle.vehicle_id %>,
+                  <%= vehicle.owner_id %>,
+                  '<%= vehicle.plate_number %>',
+                  '<%= vehicle.vehicle_type %>',
+                  '<%= vehicle.brand || '' %>',
+                  '<%= vehicle.color %>'
+                )"
+              >Edit</button>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit Vehicle Modal -->
+<div class="modal-bd" id="editVehicleModal">
+  <div class="modal-box">
+    <p class="modal-tag">Edit Vehicle</p>
+    <h3 class="modal-title" id="evTitle">Edit Vehicle</h3>
+    <form id="editVehicleForm" method="POST" class="grid" style="gap:14px; margin-top:20px;">
+      <div>
+        <label>Owner</label>
+        <select name="owner_id" id="evOwner" required>
+          <% owners.forEach((owner) => { %>
+            <option value="<%= owner.owner_id %>"><%= owner.last_name %>, <%= owner.first_name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div>
+        <label>Plate Number</label>
+        <input name="plate_number" id="evPlate" required placeholder="e.g. ABC 1234" />
+      </div>
+      <div>
+        <label>Vehicle Type</label>
+        <select name="vehicle_type" id="evType" required>
+          <option value="car">Car</option>
+          <option value="motorcycle">Motorcycle</option>
+          <option value="van">Van</option>
+          <option value="truck">Truck</option>
+        </select>
+      </div>
+      <div>
+        <label>Brand <span style="font-weight:400; color:var(--muted);">(optional)</span></label>
+        <input name="brand" id="evBrand" placeholder="e.g. Toyota, Honda" />
+      </div>
+      <div>
+        <label>Color</label>
+        <input name="color" id="evColor" required placeholder="e.g. Red" />
+      </div>
+      <div style="display:flex; gap:10px; margin-top:4px;">
+        <button type="submit" style="flex:1;">Save Changes</button>
+        <button type="button" class="modal-cancel-btn" onclick="closeModal('editVehicleModal')" style="flex:1;">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  window.openEditVehicle = function (id, ownerId, plate, type, brand, color) {
+    document.getElementById("evTitle").textContent   = "Edit — " + plate;
+    document.getElementById("evOwner").value         = ownerId;
+    document.getElementById("evPlate").value         = plate;
+    document.getElementById("evType").value          = type;
+    document.getElementById("evBrand").value         = brand;
+    document.getElementById("evColor").value         = color;
+    document.getElementById("editVehicleForm").action = "/vehicles/" + id + "/edit";
+    document.getElementById("editVehicleModal").classList.add("open");
+  };
+
+  window.closeModal = function (id) {
+    document.getElementById(id).classList.remove("open");
+  };
+
+  document.querySelectorAll(".modal-bd").forEach(function (bd) {
+    bd.addEventListener("click", function (e) {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal-bd.open").forEach(function (bd) {
+        bd.classList.remove("open");
+      });
+    }
+  });
+})();
+</script>
+
+<%- include("partials/footer") %>
