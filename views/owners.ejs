@@ -29,11 +29,12 @@
           <th>Contact</th>
           <th>Email</th>
           <th>Address</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
         <% if (owners.length === 0) { %>
-          <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:28px;">No owners yet.</td></tr>
+          <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:28px;">No owners yet.</td></tr>
         <% } %>
         <% owners.forEach((owner) => { %>
           <tr>
@@ -42,11 +43,53 @@
             <td><%= owner.contact_number %></td>
             <td><%= owner.email_address || "—" %></td>
             <td><%= owner.address %></td>
+            <td>
+              <form method="POST" action="/owners/<%= owner.owner_id %>/archive"
+                    onsubmit="return confirm('Archive this owner? They will be hidden from the active list.')">
+                <button type="submit" class="btn-archive-sm">Archive</button>
+              </form>
+            </td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
 </div>
+
+<% if (archived.length > 0) { %>
+<div class="card">
+  <h2 style="color:var(--muted);">Archived Owners</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Contact</th>
+          <th>Email</th>
+          <th>Address</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% archived.forEach((owner) => { %>
+          <tr style="opacity:0.6;">
+            <td style="color:var(--muted);">#<%= owner.owner_id %></td>
+            <td><%= owner.first_name %> <%= owner.middle_name || "" %> <%= owner.last_name %></td>
+            <td><%= owner.contact_number %></td>
+            <td><%= owner.email_address || "—" %></td>
+            <td><%= owner.address %></td>
+            <td>
+              <form method="POST" action="/owners/<%= owner.owner_id %>/restore">
+                <button type="submit" class="btn-edit-sm">Restore</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 
 <%- include("partials/footer") %>

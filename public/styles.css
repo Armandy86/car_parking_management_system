@@ -319,6 +319,26 @@ button:hover { opacity: 0.86; }
   background: #dbeafe;
 }
 
+.btn-archive-sm {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid transparent;
+  padding: 5px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s;
+  width: auto;
+}
+.btn-archive-sm:hover {
+  background: #ffe4e6;
+}
+.btn-archive-sm:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* ── Stats row ─────────────────────────────────────────── */
 .stats-row {
   display: grid;

@@ -39,11 +39,12 @@
           <th>Slot Number</th>
           <th>Type</th>
           <th>Status</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
         <% if (slots.length === 0) { %>
-          <tr><td colspan="4" style="text-align:center; color:var(--muted); padding:28px;">No slots yet.</td></tr>
+          <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:28px;">No slots yet.</td></tr>
         <% } %>
         <% slots.forEach((slot) => { %>
           <tr>
@@ -55,11 +56,52 @@
                 <%= slot.slot_status %>
               </span>
             </td>
+            <td>
+              <form method="POST" action="/slots/<%= slot.slot_id %>/archive"
+                    onsubmit="return confirm('Archive this slot?')">
+                <button type="submit" class="btn-archive-sm"
+                  <%= slot.slot_status === 'occupied' ? 'disabled title="Cannot archive an occupied slot"' : '' %>>
+                  Archive
+                </button>
+              </form>
+            </td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
 </div>
+
+<% if (archived.length > 0) { %>
+<div class="card">
+  <h2 style="color:var(--muted);">Archived Slots</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Slot Number</th>
+          <th>Type</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% archived.forEach((slot) => { %>
+          <tr style="opacity:0.6;">
+            <td style="color:var(--muted);">#<%= slot.slot_id %></td>
+            <td><%= slot.slot_number %></td>
+            <td><span class="badge badge-gray"><%= slot.slot_type %></span></td>
+            <td>
+              <form method="POST" action="/slots/<%= slot.slot_id %>/restore">
+                <button type="submit" class="btn-edit-sm">Restore</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 
 <%- include("partials/footer") %>

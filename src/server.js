@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const session = require("express-session");
@@ -128,12 +129,13 @@ app.get("/dashboard", requireAuth, async (req, res) => {
       v.vehicle_type,
       v.brand,
       v.color,
-      o.first_name || ' ' || o.last_name AS owner_name
+      CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM parking_slots ps
     LEFT JOIN parking_records pr
       ON ps.slot_id = pr.slot_id AND pr.status = 'parked'
     LEFT JOIN vehicles v ON pr.vehicle_id = v.vehicle_id
     LEFT JOIN owners o ON v.owner_id = o.owner_id
+    WHERE ps.is_archived = 0
     ORDER BY ps.slot_number ASC
   `);
 
@@ -143,12 +145,13 @@ app.get("/dashboard", requireAuth, async (req, res) => {
       v.plate_number,
       v.vehicle_type,
       v.brand,
-      o.first_name || ' ' || o.last_name AS owner_name
+      CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM vehicles v
     INNER JOIN owners o ON v.owner_id = o.owner_id
-    WHERE v.vehicle_id NOT IN (
-      SELECT vehicle_id FROM parking_records WHERE status = 'parked'
-    )
+    WHERE v.is_archived = 0
+      AND v.vehicle_id NOT IN (
+        SELECT vehicle_id FROM parking_records WHERE status = 'parked'
+      )
     ORDER BY v.plate_number ASC
   `);
 
@@ -182,7 +185,7 @@ app.get("/parking-spaces", requireAuth, async (req, res) => {
       v.vehicle_id,
       v.plate_number,
       v.color,
-      o.first_name || ' ' || o.last_name AS owner_name
+      CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM parking_slots ps
     LEFT JOIN parking_records pr
       ON ps.slot_id = pr.slot_id
@@ -207,8 +210,9 @@ app.get("/parking-spaces", requireAuth, async (req, res) => {
 
 app.get("/owners", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const owners = await db.all("SELECT * FROM owners ORDER BY owner_id DESC");
-  return res.render("owners", { title: "Owners", owners });
+  const owners  = await db.all("SELECT * FROM owners WHERE is_archived = 0 ORDER BY owner_id DESC");
+  const archived = await db.all("SELECT * FROM owners WHERE is_archived = 1 ORDER BY owner_id DESC");
+  return res.render("owners", { title: "Owners", owners, archived });
 });
 
 app.post("/owners", requireAuth, async (req, res) => {
@@ -223,16 +227,46 @@ app.post("/owners", requireAuth, async (req, res) => {
   return res.redirect("/owners");
 });
 
+app.post("/owners/:id/archive", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const hasVehicles = await db.get(
+    "SELECT vehicle_id FROM vehicles WHERE owner_id = ? AND is_archived = 0 LIMIT 1",
+    [req.params.id]
+  );
+  if (hasVehicles) {
+    req.session.flash = { type: "error", message: "Cannot archive owner with active vehicles. Archive their vehicles first." };
+    return res.redirect("/owners");
+  }
+  await db.run("UPDATE owners SET is_archived = 1 WHERE owner_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Owner archived successfully." };
+  return res.redirect("/owners");
+});
+
+app.post("/owners/:id/restore", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  await db.run("UPDATE owners SET is_archived = 0 WHERE owner_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Owner restored." };
+  return res.redirect("/owners");
+});
+
 app.get("/vehicles", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
   const vehicles = await db.all(`
-    SELECT v.*, o.first_name || ' ' || o.last_name AS owner_name
+    SELECT v.*, CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM vehicles v
     INNER JOIN owners o ON v.owner_id = o.owner_id
+    WHERE v.is_archived = 0
     ORDER BY v.vehicle_id DESC
   `);
-  const owners = await db.all("SELECT owner_id, first_name, last_name FROM owners ORDER BY last_name ASC");
-  return res.render("vehicles", { title: "Vehicles", vehicles, owners });
+  const archived = await db.all(`
+    SELECT v.*, CONCAT(o.first_name, ' ', o.last_name) AS owner_name
+    FROM vehicles v
+    INNER JOIN owners o ON v.owner_id = o.owner_id
+    WHERE v.is_archived = 1
+    ORDER BY v.vehicle_id DESC
+  `);
+  const owners = await db.all("SELECT owner_id, first_name, last_name FROM owners WHERE is_archived = 0 ORDER BY last_name ASC");
+  return res.render("vehicles", { title: "Vehicles", vehicles, archived, owners });
 });
 
 app.post("/vehicles", requireAuth, async (req, res) => {
@@ -259,10 +293,33 @@ app.post("/vehicles/:id/edit", requireAuth, async (req, res) => {
   return res.redirect("/vehicles");
 });
 
+app.post("/vehicles/:id/archive", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const isParked = await db.get(
+    "SELECT record_id FROM parking_records WHERE vehicle_id = ? AND status = 'parked' LIMIT 1",
+    [req.params.id]
+  );
+  if (isParked) {
+    req.session.flash = { type: "error", message: "Cannot archive a vehicle that is currently parked. Check it out first." };
+    return res.redirect("/vehicles");
+  }
+  await db.run("UPDATE vehicles SET is_archived = 1 WHERE vehicle_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Vehicle archived successfully." };
+  return res.redirect("/vehicles");
+});
+
+app.post("/vehicles/:id/restore", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  await db.run("UPDATE vehicles SET is_archived = 0 WHERE vehicle_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Vehicle restored." };
+  return res.redirect("/vehicles");
+});
+
 app.get("/slots", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const slots = await db.all("SELECT * FROM parking_slots ORDER BY slot_number ASC");
-  return res.render("slots", { title: "Parking Slots", slots });
+  const slots   = await db.all("SELECT * FROM parking_slots WHERE is_archived = 0 ORDER BY slot_number ASC");
+  const archived = await db.all("SELECT * FROM parking_slots WHERE is_archived = 1 ORDER BY slot_number ASC");
+  return res.render("slots", { title: "Parking Slots", slots, archived });
 });
 
 app.post("/slots", requireAuth, async (req, res) => {
@@ -274,6 +331,25 @@ app.post("/slots", requireAuth, async (req, res) => {
     [slot_number.toUpperCase(), slot_type, slot_status]
   );
   req.session.flash = { type: "success", message: "Parking slot added." };
+  return res.redirect("/slots");
+});
+
+app.post("/slots/:id/archive", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const slot = await db.get("SELECT slot_status FROM parking_slots WHERE slot_id = ?", [req.params.id]);
+  if (slot && slot.slot_status === "occupied") {
+    req.session.flash = { type: "error", message: "Cannot archive an occupied slot. Check out the vehicle first." };
+    return res.redirect("/slots");
+  }
+  await db.run("UPDATE parking_slots SET is_archived = 1 WHERE slot_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Parking slot archived." };
+  return res.redirect("/slots");
+});
+
+app.post("/slots/:id/restore", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  await db.run("UPDATE parking_slots SET is_archived = 0 WHERE slot_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Parking slot restored." };
   return res.redirect("/slots");
 });
 
@@ -289,7 +365,7 @@ app.post("/rates", requireAuth, async (req, res) => {
   await db.run(
     `INSERT INTO parking_rates (vehicle_type, hourly_rate)
      VALUES (?, ?)
-     ON CONFLICT(vehicle_type) DO UPDATE SET hourly_rate = excluded.hourly_rate`,
+     ON DUPLICATE KEY UPDATE hourly_rate = VALUES(hourly_rate)`,
     [vehicle_type, hourly_rate]
   );
   req.session.flash = { type: "success", message: "Rate saved successfully." };
@@ -334,7 +410,7 @@ app.get("/records", requireAuth, async (req, res) => {
   `);
 
   const vehicles = await db.all(`
-    SELECT v.vehicle_id, v.plate_number, v.vehicle_type, o.first_name || ' ' || o.last_name AS owner_name
+    SELECT v.vehicle_id, v.plate_number, v.vehicle_type, CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM vehicles v
     INNER JOIN owners o ON v.owner_id = o.owner_id
     ORDER BY v.plate_number ASC
@@ -395,7 +471,7 @@ app.post("/records/check-in", requireAuth, async (req, res) => {
 
   await db.run(
     `INSERT INTO parking_records (vehicle_id, slot_id, rate_id, handled_by, entry_time, status)
-     VALUES (?, ?, ?, ?, datetime('now', 'localtime'), 'parked')`,
+     VALUES (?, ?, ?, ?, NOW(), 'parked')`,
     [vehicle_id, slot_id, rate.rate_id, req.session.user.user_id]
   );
 
@@ -429,7 +505,7 @@ app.post("/records/check-out/:recordId", requireAuth, async (req, res) => {
 
   await db.run(
     `UPDATE parking_records
-     SET exit_time = datetime('now', 'localtime'),
+     SET exit_time = NOW(),
          total_fee = ?,
          status = 'completed',
          handled_by = ?
@@ -439,7 +515,7 @@ app.post("/records/check-out/:recordId", requireAuth, async (req, res) => {
 
   await db.run(
     `INSERT INTO payments (record_id, amount, payment_method, payment_time, reference_no, status)
-     VALUES (?, ?, ?, datetime('now', 'localtime'), ?, 'paid')`,
+     VALUES (?, ?, ?, NOW(), ?, 'paid')`,
     [recordId, totalFee, payment_method, reference_no || null]
   );
 

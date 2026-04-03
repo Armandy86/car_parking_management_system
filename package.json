@@ -10,17 +10,17 @@
     "parking",
     "management",
     "enterprise",
-    "sqlite",
+    "mysql",
     "express"
   ],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "dotenv": "^17.3.1",
     "ejs": "^3.1.10",
     "express": "^4.19.2",
     "express-session": "^1.18.0",
-    "sqlite": "^5.1.1",
-    "sqlite3": "^5.1.7"
+    "mysql2": "^3.19.1"
   }
 }

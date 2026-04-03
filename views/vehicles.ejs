@@ -45,7 +45,7 @@
           <th>Type</th>
           <th>Brand</th>
           <th>Color</th>
-          <th>Edit</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -60,7 +60,7 @@
             <td><span class="badge badge-gray"><%= vehicle.vehicle_type %></span></td>
             <td><%= vehicle.brand || '—' %></td>
             <td><%= vehicle.color %></td>
-            <td>
+            <td style="display:flex; gap:6px;">
               <button
                 type="button"
                 class="btn-edit-sm"
@@ -73,6 +73,10 @@
                   '<%= vehicle.color %>'
                 )"
               >Edit</button>
+              <form method="POST" action="/vehicles/<%= vehicle.vehicle_id %>/archive"
+                    onsubmit="return confirm('Archive this vehicle?')">
+                <button type="submit" class="btn-archive-sm">Archive</button>
+              </form>
             </td>
           </tr>
         <% }) %>
@@ -156,5 +160,43 @@
   });
 })();
 </script>
+
+<% if (archived.length > 0) { %>
+<div class="card">
+  <h2 style="color:var(--muted);">Archived Vehicles</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Owner</th>
+          <th>Plate Number</th>
+          <th>Type</th>
+          <th>Brand</th>
+          <th>Color</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% archived.forEach((vehicle) => { %>
+          <tr style="opacity:0.6;">
+            <td style="color:var(--muted);">#<%= vehicle.vehicle_id %></td>
+            <td><%= vehicle.owner_name %></td>
+            <td><%= vehicle.plate_number %></td>
+            <td><span class="badge badge-gray"><%= vehicle.vehicle_type %></span></td>
+            <td><%= vehicle.brand || '—' %></td>
+            <td><%= vehicle.color %></td>
+            <td>
+              <form method="POST" action="/vehicles/<%= vehicle.vehicle_id %>/restore">
+                <button type="submit" class="btn-edit-sm">Restore</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
 
 <%- include("partials/footer") %>

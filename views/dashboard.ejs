@@ -26,7 +26,7 @@
   </div>
 </div>
 
-<!-- Stats ---------------------------------------------------------->
+
 <div class="stats-row">
   <div class="stat-card">
     <div class="stat-label">Owners</div>
@@ -52,10 +52,10 @@
   </div>
 </div>
 
-<!-- Parking Map ----------------------------------------------------->
+
 <div class="card" style="padding:0; overflow:hidden;">
 
-  <!-- Card header -->
+  
   <div style="padding:20px 24px 18px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line-light);">
     <div>
       <h2 style="margin-bottom:3px;">Parking Spaces</h2>
@@ -72,7 +72,7 @@
     </div>
   </div>
 
-  <!-- Aerial parking lot -->
+ 
   <div style="padding:20px 24px 20px;">
     <% if (mapSlots.length === 0) { %>
       <p style="text-align:center; color:var(--muted); padding:28px 0; font-size:14px;">
@@ -88,10 +88,10 @@
 
       <div class="pmap-outer">
 
-        <!-- Top curb -->
+        
         <div class="pmap-curb pmap-curb-top"></div>
 
-        <!-- Top row: cars face inward (nose toward lane = nose down) -->
+        
         <div class="pmap-row pmap-row-top">
           <% topRow.forEach(slot => { %>
             <%
@@ -142,13 +142,13 @@
           <% }) %>
         </div>
 
-        <!-- Driving lane -->
+      
         <div class="pmap-lane">
           <span class="pmap-lane-arrow">&#8592;</span>
           <span class="pmap-lane-arrow">&#8594;</span>
         </div>
 
-        <!-- Bottom row: cars face inward (nose toward lane = nose up) -->
+       
         <% if (bottomRow.length > 0) { %>
           <div class="pmap-row pmap-row-bot">
             <% bottomRow.forEach(slot => { %>
@@ -201,12 +201,12 @@
           </div>
         <% } %>
 
-        <!-- Bottom curb -->
+       
         <div class="pmap-curb pmap-curb-bot"></div>
 
       </div>
 
-      <!-- Legend -->
+      
       <div style="display:flex; gap:18px; margin-top:14px; font-size:13px; color:var(--muted); flex-wrap:wrap;">
         <span style="display:flex; align-items:center; gap:6px;">
           <span style="width:12px; height:12px; border-radius:2px; background:#4ade80; display:inline-block;"></span>
@@ -228,7 +228,7 @@
   </div>
 </div>
 
-<!-- Recent Activity ------------------------------------------------->
+
 <div class="card">
   <h2>Recent Parking Activity</h2>
   <div class="table-wrap">
@@ -270,7 +270,7 @@
   </div>
 </div>
 
-<!-- Check-In Modal -------------------------------------------------->
+
 <div class="modal-bd" id="checkinModal">
   <div class="modal-box">
     <p class="modal-tag">Check In</p>
@@ -299,7 +299,7 @@
   </div>
 </div>
 
-<!-- Check-Out Modal ------------------------------------------------->
+
 <div class="modal-bd" id="checkoutModal">
   <div class="modal-box">
     <p class="modal-tag modal-tag-red">Check Out</p>
@@ -330,12 +330,12 @@
   </div>
 </div>
 
-<!-- Floating tooltip for occupied slots ---------------------------->
+
 <div class="pm-tip-global" id="pmGlobalTip"></div>
 
 <script>
 (function () {
-  /* ── Tooltip ── */
+  
   var tip = document.getElementById("pmGlobalTip");
   document.querySelectorAll(".pmap-occ").forEach(function (cell) {
     cell.addEventListener("mouseenter", function () {
@@ -356,7 +356,7 @@
     });
   });
 
-  /* ── Slot clicks ── */
+  
   document.querySelectorAll(".pmap-empty").forEach(function (cell) {
     cell.addEventListener("click", function () {
       openCheckin(cell.dataset.slotId, cell.dataset.slotNumber, cell.dataset.slotType);
@@ -370,7 +370,7 @@
     });
   });
 
-  /* ── Check-in modal ── */
+ 
   window.openCheckin = function (slotId, slotLabel, slotType) {
     document.getElementById("ciSlotId").value          = slotId;
     document.getElementById("ciSlotLabel").textContent = slotLabel + " · " + slotType;
@@ -391,7 +391,7 @@
     document.getElementById("checkinModal").classList.add("open");
   };
 
-  /* ── Check-out modal ── */
+  
   window.openCheckout = function (recordId, plate, owner, entry) {
     document.getElementById("coPlate").textContent  = plate;
     document.getElementById("coOwner").textContent  = owner;
@@ -400,7 +400,7 @@
     document.getElementById("checkoutModal").classList.add("open");
   };
 
-  /* ── Close helpers ── */
+  
   window.closeModal = function (id) {
     document.getElementById(id).classList.remove("open");
   };
