@@ -7,8 +7,9 @@ const {
   formatPlateDisplay,
   plateStorageFormat,
   plateRegionLabel,
-  FIRST_LETTER_TO_REGION
+  LTO_PLATE_REGION_SEED
 } = require("./plateRegion");
+const { getLtoPlateRegionMap } = require("./ltoPlateRegions");
 const { resolveVehicleColorHex, isLightBodyHex } = require("./colorResolve");
 const { defaultDimensionsForSlotType } = require("./slotDefaults");
 
@@ -86,13 +87,30 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || null;
   res.locals.currentPath = req.path;
   res.locals.formatPlate = formatPlateDisplay;
-  res.locals.plateRegion = plateRegionLabel;
   res.locals.carPaint = (name, hex) => {
     const body = resolveVehicleColorHex(name, hex);
     return { body, windowLight: isLightBodyHex(body) };
   };
   delete req.session.flash;
   next();
+});
+
+/* LTO region labels from DB (cached); guests use built-in seed only */
+app.use((req, res, next) => {
+  res.locals.plateRegionMap = LTO_PLATE_REGION_SEED;
+  res.locals.plateRegion = (plate) => plateRegionLabel(plate, LTO_PLATE_REGION_SEED);
+  if (!req.session || !req.session.user) return next();
+  void (async () => {
+    try {
+      const db = await initializeDatabase();
+      const map = await getLtoPlateRegionMap(db);
+      res.locals.plateRegionMap = map;
+      res.locals.plateRegion = (plate) => plateRegionLabel(plate, map);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  })();
 });
 
 function requireAuth(req, res, next) {
@@ -154,10 +172,20 @@ app.get("/dashboard", requireAuth, async (req, res, next) => {
   try {
     const db = await initializeDatabase();
     const filterLocIdRaw = req.query.location_id ? Number(req.query.location_id) : null;
-    const filterLocId = filterLocIdRaw && !Number.isNaN(filterLocIdRaw) ? filterLocIdRaw : null;
+    let filterLocId = filterLocIdRaw && !Number.isNaN(filterLocIdRaw) ? filterLocIdRaw : null;
     const locations = await db.all(
       "SELECT location_id, name, short_code, city, region_ph FROM locations WHERE is_archived = 0 ORDER BY name ASC"
     );
+    /* No "all locations" mode: require a site — default to the first active location */
+    if (locations.length > 0) {
+      const idOk =
+        filterLocId != null &&
+        locations.some((l) => Number(l.location_id) === Number(filterLocId));
+      if (!idOk) {
+        const firstId = locations[0].location_id;
+        return res.redirect(`/dashboard?location_id=${encodeURIComponent(String(firstId))}`);
+      }
+    }
     const selectedLocation =
       filterLocId && locations.find((l) => Number(l.location_id) === Number(filterLocId))
         ? locations.find((l) => Number(l.location_id) === Number(filterLocId))
@@ -469,8 +497,7 @@ app.get("/vehicles", requireAuth, async (req, res) => {
     title: "Vehicles",
     vehicles,
     archived,
-    owners,
-    plateRegionMap: FIRST_LETTER_TO_REGION
+    owners
   });
 });
 

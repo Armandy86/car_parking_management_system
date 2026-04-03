@@ -4,8 +4,40 @@ const bcrypt = require("bcryptjs");
 
 let dbWrapper = null;
 
+/** Runs on every DB init so `lto_plate_regions` exists even if the app was upgraded after first boot. */
+async function ensureLtoPlateRegionsTable(db) {
+  try {
+    await db.run(`
+      CREATE TABLE IF NOT EXISTS lto_plate_regions (
+        letter CHAR(1) NOT NULL,
+        region_name VARCHAR(255) NOT NULL,
+        sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (letter)
+      ) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+    `);
+    const cntRow = await db.get("SELECT COUNT(*) AS c FROM lto_plate_regions");
+    const n = Number(cntRow?.c ?? 0);
+    if (n === 0) {
+      const { LTO_PLATE_REGION_SEED } = require("./plateRegion");
+      let ord = 0;
+      for (const [letter, region_name] of Object.entries(LTO_PLATE_REGION_SEED)) {
+        await db.run(
+          "INSERT INTO lto_plate_regions (letter, region_name, sort_order) VALUES (?, ?, ?)",
+          [letter, region_name, ord++]
+        );
+      }
+    }
+  } catch (err) {
+    console.error("[db] lto_plate_regions ensure failed:", err.message);
+  }
+}
+
 async function initializeDatabase() {
-  if (dbWrapper) return dbWrapper;
+  if (dbWrapper) {
+    await ensureLtoPlateRegionsTable(dbWrapper);
+    return dbWrapper;
+  }
 
   const host   = process.env.DB_HOST || "localhost";
   const port   = Number(process.env.DB_PORT) || 3306;
@@ -310,6 +342,7 @@ async function initializeDatabase() {
     },
   };
 
+  await ensureLtoPlateRegionsTable(dbWrapper);
   return dbWrapper;
 }
 

@@ -20,17 +20,12 @@
 <div class="card" style="padding:14px 20px; margin-bottom:16px;">
   <form method="GET" action="/dashboard" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
     <label for="dashLocationSel" style="font-size:13px; color:var(--text-2); font-weight:600;">Parking location</label>
-    <select id="dashLocationSel" name="location_id" onchange="this.form.submit()" style="max-width:320px; padding:8px 12px; border-radius:8px; border:1px solid var(--line); font-size:13px;">
-      <option value="">All locations</option>
+    <select id="dashLocationSel" name="location_id" required onchange="this.form.submit()" style="max-width:320px; padding:8px 12px; border-radius:8px; border:1px solid var(--line); font-size:13px;">
       <% locations.forEach((loc) => { %>
         <option value="<%= loc.location_id %>" <%= filterLocId == loc.location_id ? "selected" : "" %>><%= loc.name %><% if (loc.short_code) { %> (<%= loc.short_code %>)<% } %></option>
       <% }) %>
     </select>
-    <% if (selectedLocationName) { %>
-      <span style="font-size:13px; color:var(--muted);">Stats, map, and recent activity are scoped to <strong style="color:var(--text);"><%= selectedLocationName %></strong>.</span>
-    <% } else { %>
-      <span style="font-size:13px; color:var(--muted);">Choose a location to see only that site's bays, occupancy, and revenue.</span>
-    <% } %>
+    <span style="font-size:13px; color:var(--muted);">Stats, map, and recent activity for <strong style="color:var(--text);"><%= selectedLocationName %></strong>. Pick another site above to switch.</span>
   </form>
 </div>
 <% } %>

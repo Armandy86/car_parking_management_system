@@ -1,9 +1,9 @@
 /**
  * Philippine LTO-style plate: first alphabetic letter of the plate series
  * often indicates the region where the vehicle was registered.
- * Official rules can change; this map follows common references (incl. Z=Caraga, N=NCR).
+ * `LTO_PLATE_REGION_SEED` seeds the DB; live data is read from `lto_plate_regions`.
  */
-const FIRST_LETTER_TO_REGION = {
+const LTO_PLATE_REGION_SEED = {
   A: "Ilocos Region",
   B: "Cagayan Valley",
   C: "Central Luzon",
@@ -32,6 +32,9 @@ const FIRST_LETTER_TO_REGION = {
   Z: "Caraga Region",
 };
 
+/** @deprecated use LTO_PLATE_REGION_SEED */
+const FIRST_LETTER_TO_REGION = LTO_PLATE_REGION_SEED;
+
 /** Compact storage: ABC1234 (no spaces), uppercase */
 function plateStorageFormat(raw) {
   return (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -51,10 +54,14 @@ function firstSignificantLetter(plate) {
   return m ? m[0] : null;
 }
 
-function plateRegionLabel(plate) {
+/**
+ * @param {string} plate
+ * @param {Record<string, string>} [map]  letter → region label (from DB); defaults to seed
+ */
+function plateRegionLabel(plate, map = LTO_PLATE_REGION_SEED) {
   const letter = firstSignificantLetter(plate);
   if (!letter) return "Unknown region (invalid plate)";
-  return FIRST_LETTER_TO_REGION[letter] || `Region code "${letter}" — verify at LTO`;
+  return map[letter] || `Region code "${letter}" — verify at LTO`;
 }
 
 function plateRegionCode(plate) {
@@ -66,5 +73,6 @@ module.exports = {
   plateStorageFormat,
   plateRegionLabel,
   plateRegionCode,
+  LTO_PLATE_REGION_SEED,
   FIRST_LETTER_TO_REGION,
 };
