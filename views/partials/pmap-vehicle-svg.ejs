@@ -1,0 +1,63 @@
+<% 
+  const vt = (typeof vehicle_type !== "undefined" && vehicle_type) ? vehicle_type : "car";
+  const flipCls = typeof flip !== "undefined" && flip ? "pmap-car-flip" : "";
+  const sizeCls = {
+    motorcycle: "pmap-veh-motorcycle",
+    car: "pmap-veh-car",
+    van: "pmap-veh-van",
+    truck: "pmap-veh-truck"
+  }[vt] || "pmap-veh-car";
+%>
+<% if (vt === "motorcycle") { %>
+<svg class="pmap-car <%= flipCls %> <%= sizeCls %>" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="28" cy="20" r="11" fill="#0a0a0a"/>
+  <circle cx="28" cy="20" r="5" fill="#2d2d2d"/>
+  <circle cx="28" cy="68" r="11" fill="#0a0a0a"/>
+  <circle cx="28" cy="68" r="5" fill="#2d2d2d"/>
+  <path d="M22 30 L34 30 L36 38 L36 52 L34 58 L22 58 L20 52 L20 38 Z" fill="<%= bodyFill %>"/>
+  <ellipse cx="28" cy="42" rx="9" ry="6" fill="rgba(0,0,0,0.22)"/>
+  <path d="M26 56 L30 56 L31 62 L25 62 Z" fill="rgba(255,255,255,0.2)"/>
+  <rect x="24" y="72" width="8" height="5" rx="1.5" fill="#fef08a" opacity="0.95"/>
+  <rect x="25" y="76" width="6" height="2" rx="1" fill="rgba(255,0,0,0.5)"/>
+</svg>
+<% } else if (vt === "van") { %>
+<svg class="pmap-car <%= flipCls %> <%= sizeCls %>" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="5" y="9" width="46" height="70" rx="5" fill="<%= bodyFill %>"/>
+  <rect x="9" y="14" width="38" height="22" rx="3" fill="<%= windowFill %>" opacity="0.35"/>
+  <rect x="9" y="54" width="38" height="20" rx="3" fill="<%= windowFill %>" opacity="0.88"/>
+  <rect x="0" y="18" width="7" height="14" rx="2.5" fill="#0a0a0a"/>
+  <rect x="49" y="18" width="7" height="14" rx="2.5" fill="#0a0a0a"/>
+  <rect x="0" y="56" width="7" height="14" rx="2.5" fill="#0a0a0a"/>
+  <rect x="49" y="56" width="7" height="14" rx="2.5" fill="#0a0a0a"/>
+  <rect x="12" y="10" width="32" height="4" rx="1.5" fill="rgba(255,255,255,0.25)"/>
+  <rect x="14" y="72" width="28" height="3" rx="1.5" fill="rgba(255,0,0,0.45)"/>
+</svg>
+<% } else if (vt === "truck") { %>
+<svg class="pmap-car <%= flipCls %> <%= sizeCls %>" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="7" y="10" width="42" height="40" rx="3" fill="<%= bodyFill %>" opacity="0.92"/>
+  <rect x="7" y="12" width="42" height="8" rx="2" fill="rgba(0,0,0,0.15)"/>
+  <rect x="6" y="52" width="44" height="26" rx="6" fill="<%= bodyFill %>"/>
+  <rect x="11" y="58" width="34" height="14" rx="4" fill="<%= windowFill %>" opacity="0.85"/>
+  <rect x="0" y="56" width="8" height="16" rx="3" fill="#0a0a0a"/>
+  <rect x="48" y="56" width="8" height="16" rx="3" fill="#0a0a0a"/>
+  <rect x="0" y="22" width="8" height="14" rx="3" fill="#0a0a0a"/>
+  <rect x="48" y="22" width="8" height="14" rx="3" fill="#0a0a0a"/>
+  <rect x="15" y="8" width="26" height="3" rx="1" fill="rgba(255,255,255,0.2)"/>
+  <rect x="13" y="74" width="30" height="3" rx="1.5" fill="rgba(255,0,0,0.45)"/>
+</svg>
+<% } else { %>
+<svg class="pmap-car <%= flipCls %> <%= sizeCls %>" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="5" y="7"  width="46" height="68" rx="10" fill="<%= bodyFill %>"/>
+  <rect x="10" y="17" width="36" height="36" rx="6"  fill="rgba(0,0,0,0.2)"/>
+  <rect x="12" y="19" width="32" height="15" rx="4"  fill="<%= windowFill %>" opacity="0.9"/>
+  <rect x="12" y="37" width="32" height="12" rx="4"  fill="<%= windowFill %>" opacity="0.5"/>
+  <rect x="0"  y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+  <rect x="48" y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+  <rect x="0"  y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+  <rect x="48" y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
+  <rect x="14" y="8"  width="28" height="3"  rx="1.5" fill="rgba(255,255,255,0.3)"/>
+  <rect x="13" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+  <rect x="33" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
+  <rect x="14" y="69" width="28" height="3"  rx="1.5" fill="rgba(255,0,0,0.45)"/>
+</svg>
+<% } %>

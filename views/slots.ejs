@@ -1,22 +1,33 @@
 <%- include("partials/header", { title }) %>
 
 <h1 class="page-title">Parking Slots</h1>
+<p style="color:var(--muted); font-size:14px; margin-top:-8px; margin-bottom:20px;">
+  Bay <strong>length × width</strong> is set automatically from <strong>slot class</strong>: motorcycle 2.6×1.05 m, car 5.2×2.5 m, van 5.8×2.65 m, truck 7.5×2.85 m.
+</p>
 
 <div class="card">
   <h2>Add Slot</h2>
   <form method="POST" action="/slots" class="grid grid-3">
-    <div><label>Slot Number</label><input name="slot_number" required placeholder="e.g. A1" /></div>
     <div>
-      <label>Slot Type</label>
-      <select name="slot_type" required>
-        <option value="car">Car</option>
-        <option value="motorcycle">Motorcycle</option>
-        <option value="van">Van</option>
-        <option value="truck">Truck</option>
+      <label>Location</label>
+      <select name="location_id" required>
+        <% locations.forEach((loc) => { %>
+          <option value="<%= loc.location_id %>"><%= loc.name %><% if (loc.short_code) { %> (<%= loc.short_code %>)<% } %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div><label>Slot number</label><input name="slot_number" required placeholder="e.g. A1" /></div>
+    <div>
+      <label>Slot class (vehicle type)</label>
+      <select name="slot_type" id="slotTypeSel" required>
+        <option value="car">Car — 5.2 × 2.5 m</option>
+        <option value="motorcycle">Motorcycle — 2.6 × 1.05 m</option>
+        <option value="van">Van — 5.8 × 2.65 m</option>
+        <option value="truck">Truck — 7.5 × 2.85 m</option>
       </select>
     </div>
     <div>
-      <label>Initial Status</label>
+      <label>Initial status</label>
       <select name="slot_status" required>
         <option value="available">Available</option>
         <option value="maintenance">Maintenance</option>
@@ -36,21 +47,25 @@
       <thead>
         <tr>
           <th>ID</th>
-          <th>Slot Number</th>
-          <th>Type</th>
+          <th>Location</th>
+          <th>Slot</th>
+          <th>Class</th>
+          <th>Bay size (L×W m)</th>
           <th>Status</th>
           <th>Action</th>
         </tr>
       </thead>
       <tbody>
         <% if (slots.length === 0) { %>
-          <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:28px;">No slots yet.</td></tr>
+          <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No slots yet.</td></tr>
         <% } %>
         <% slots.forEach((slot) => { %>
           <tr>
             <td style="color:var(--muted);">#<%= slot.slot_id %></td>
+            <td style="font-size:13px;"><%= slot.location_name %></td>
             <td><strong><%= slot.slot_number %></strong></td>
             <td><span class="badge badge-gray"><%= slot.slot_type %></span></td>
+            <td style="font-variant-numeric:tabular-nums;"><%= Number(slot.slot_length_m).toFixed(2) %> × <%= Number(slot.slot_width_m).toFixed(2) %></td>
             <td>
               <span class="badge badge-<%= slot.slot_status === 'available' ? 'green' : slot.slot_status === 'occupied' ? 'blue' : 'yellow' %>">
                 <%= slot.slot_status %>
@@ -80,8 +95,9 @@
       <thead>
         <tr>
           <th>ID</th>
-          <th>Slot Number</th>
-          <th>Type</th>
+          <th>Location</th>
+          <th>Slot</th>
+          <th>Class</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -89,6 +105,7 @@
         <% archived.forEach((slot) => { %>
           <tr style="opacity:0.6;">
             <td style="color:var(--muted);">#<%= slot.slot_id %></td>
+            <td><%= slot.location_name %></td>
             <td><%= slot.slot_number %></td>
             <td><span class="badge badge-gray"><%= slot.slot_type %></span></td>
             <td>

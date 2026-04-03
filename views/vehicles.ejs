@@ -1,10 +1,13 @@
 <%- include("partials/header", { title }) %>
 
 <h1 class="page-title">Vehicles</h1>
+<p style="color:var(--muted); font-size:14px; margin-top:-8px; margin-bottom:20px;">
+  Plate numbers are stored in a standard format; the first letter maps to an LTO registration region (e.g. <strong>N</strong> = NCR, <strong>Z</strong> = Caraga). Use the color picker for exact paint on the parking map.
+</p>
 
 <div class="card">
   <h2>Add Vehicle</h2>
-  <form method="POST" action="/vehicles" class="grid grid-3">
+  <form method="POST" action="/vehicles" class="grid grid-3" id="addVehicleForm">
     <div>
       <label>Owner</label>
       <select name="owner_id" required>
@@ -14,18 +17,40 @@
         <% }) %>
       </select>
     </div>
-    <div><label>Plate Number</label><input name="plate_number" required placeholder="e.g. ABC 1234" /></div>
     <div>
-      <label>Vehicle Type</label>
-      <select name="vehicle_type" required>
+      <label>Plate number</label>
+      <input name="plate_number" id="addPlate" required placeholder="e.g. ZAC 1238" maxlength="20" />
+      <p class="modal-hint" id="addPlateHint" style="margin-top:6px;"></p>
+    </div>
+    <div>
+      <label>Vehicle class (slot type)</label>
+      <select name="vehicle_type" id="addVType" required>
         <option value="car">Car</option>
         <option value="motorcycle">Motorcycle</option>
         <option value="van">Van</option>
         <option value="truck">Truck</option>
       </select>
     </div>
-    <div><label>Brand <span style="font-weight:400; color:var(--muted);">(optional)</span></label><input name="brand" placeholder="e.g. Toyota, Honda" /></div>
-    <div><label>Color</label><input name="color" required placeholder="e.g. Red" /></div>
+    <div><label>Brand</label><input name="brand" placeholder="e.g. Toyota" /></div>
+    <div><label>Model</label><input name="vehicle_model" placeholder="e.g. Vios" /></div>
+    <div><label>Year model</label><input name="year_model" type="number" min="1900" max="2099" placeholder="e.g. 2022" /></div>
+    <div>
+      <label>Powertrain</label>
+      <select name="powertrain" required>
+        <option value="gasoline">Gasoline (ICE)</option>
+        <option value="diesel">Diesel (ICE)</option>
+        <option value="hybrid">Hybrid</option>
+        <option value="electric">Electric (EV)</option>
+      </select>
+    </div>
+    <div>
+      <label>Color name</label>
+      <input name="color" id="addColorName" required placeholder="e.g. Pearl White" />
+    </div>
+    <div>
+      <label>Color (map)</label>
+      <input name="color_hex" type="color" id="addColorHex" value="#64748b" style="height:42px; padding:4px; cursor:pointer;" />
+    </div>
     <div>
       <label>&nbsp;</label>
       <button type="submit">Save Vehicle</button>
@@ -41,38 +66,38 @@
         <tr>
           <th>ID</th>
           <th>Owner</th>
-          <th>Plate Number</th>
-          <th>Type</th>
-          <th>Brand</th>
+          <th>Plate</th>
+          <th>LTO region</th>
+          <th>Class</th>
+          <th>Brand / model</th>
+          <th>Year</th>
+          <th>Powertrain</th>
           <th>Color</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         <% if (vehicles.length === 0) { %>
-          <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No vehicles yet.</td></tr>
+          <tr><td colspan="10" style="text-align:center; color:var(--muted); padding:28px;">No vehicles yet.</td></tr>
         <% } %>
         <% vehicles.forEach((vehicle) => { %>
           <tr>
             <td style="color:var(--muted);">#<%= vehicle.vehicle_id %></td>
             <td><%= vehicle.owner_name %></td>
-            <td><strong><%= vehicle.plate_number %></strong></td>
+            <td><strong><%= formatPlate(vehicle.plate_number) %></strong></td>
+            <td style="font-size:12px; max-width:160px;"><%= plateRegion(vehicle.plate_number) %></td>
             <td><span class="badge badge-gray"><%= vehicle.vehicle_type %></span></td>
-            <td><%= vehicle.brand || '—' %></td>
-            <td><%= vehicle.color %></td>
-            <td style="display:flex; gap:6px;">
-              <button
-                type="button"
-                class="btn-edit-sm"
-                onclick="openEditVehicle(
-                  <%= vehicle.vehicle_id %>,
-                  <%= vehicle.owner_id %>,
-                  '<%= vehicle.plate_number %>',
-                  '<%= vehicle.vehicle_type %>',
-                  '<%= vehicle.brand || '' %>',
-                  '<%= vehicle.color %>'
-                )"
-              >Edit</button>
+            <td><%= [vehicle.brand, vehicle.vehicle_model].filter(Boolean).join(" ") || "—" %></td>
+            <td><%= vehicle.year_model || "—" %></td>
+            <td><span class="badge badge-<%= vehicle.powertrain === 'electric' ? 'blue' : 'gray' %>"><%= vehicle.powertrain %></span></td>
+            <td>
+              <span style="display:inline-flex; align-items:center; gap:6px;">
+                <span style="width:14px; height:14px; border-radius:3px; background:<%= vehicle.color_hex || '#94a3b8' %>; border:1px solid var(--line);"></span>
+                <%= vehicle.color %>
+              </span>
+            </td>
+            <td style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-edit-sm js-ev-open" data-ev="<%= encodeURIComponent(JSON.stringify({ vehicle_id: vehicle.vehicle_id, owner_id: vehicle.owner_id, plate_number: vehicle.plate_number, vehicle_type: vehicle.vehicle_type, brand: vehicle.brand || '', vehicle_model: vehicle.vehicle_model || '', year_model: vehicle.year_model || '', powertrain: vehicle.powertrain || 'gasoline', color: vehicle.color, color_hex: vehicle.color_hex || '' })) %>">Edit</button>
               <form method="POST" action="/vehicles/<%= vehicle.vehicle_id %>/archive"
                     onsubmit="return confirm('Archive this vehicle?')">
                 <button type="submit" class="btn-archive-sm">Archive</button>
@@ -85,9 +110,8 @@
   </div>
 </div>
 
-<!-- Edit Vehicle Modal -->
 <div class="modal-bd" id="editVehicleModal">
-  <div class="modal-box">
+  <div class="modal-box" style="max-width:520px;">
     <p class="modal-tag">Edit Vehicle</p>
     <h3 class="modal-title" id="evTitle">Edit Vehicle</h3>
     <form id="editVehicleForm" method="POST" class="grid" style="gap:14px; margin-top:20px;">
@@ -100,11 +124,12 @@
         </select>
       </div>
       <div>
-        <label>Plate Number</label>
-        <input name="plate_number" id="evPlate" required placeholder="e.g. ABC 1234" />
+        <label>Plate number</label>
+        <input name="plate_number" id="evPlate" required />
+        <p class="modal-hint" id="evPlateHint"></p>
       </div>
       <div>
-        <label>Vehicle Type</label>
+        <label>Vehicle class</label>
         <select name="vehicle_type" id="evType" required>
           <option value="car">Car</option>
           <option value="motorcycle">Motorcycle</option>
@@ -112,14 +137,20 @@
           <option value="truck">Truck</option>
         </select>
       </div>
+      <div><label>Brand</label><input name="brand" id="evBrand" /></div>
+      <div><label>Model</label><input name="vehicle_model" id="evModel" /></div>
+      <div><label>Year model</label><input name="year_model" type="number" id="evYear" min="1900" max="2099" /></div>
       <div>
-        <label>Brand <span style="font-weight:400; color:var(--muted);">(optional)</span></label>
-        <input name="brand" id="evBrand" placeholder="e.g. Toyota, Honda" />
+        <label>Powertrain</label>
+        <select name="powertrain" id="evPower" required>
+          <option value="gasoline">Gasoline (ICE)</option>
+          <option value="diesel">Diesel (ICE)</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="electric">Electric (EV)</option>
+        </select>
       </div>
-      <div>
-        <label>Color</label>
-        <input name="color" id="evColor" required placeholder="e.g. Red" />
-      </div>
+      <div><label>Color name</label><input name="color" id="evColor" required /></div>
+      <div><label>Color (map)</label><input name="color_hex" type="color" id="evColorHex" style="height:42px; padding:4px;" /></div>
       <div style="display:flex; gap:10px; margin-top:4px;">
         <button type="submit" style="flex:1;">Save Changes</button>
         <button type="button" class="modal-cancel-btn" onclick="closeModal('editVehicleModal')" style="flex:1;">Cancel</button>
@@ -130,16 +161,50 @@
 
 <script>
 (function () {
-  window.openEditVehicle = function (id, ownerId, plate, type, brand, color) {
-    document.getElementById("evTitle").textContent   = "Edit — " + plate;
-    document.getElementById("evOwner").value         = ownerId;
-    document.getElementById("evPlate").value         = plate;
-    document.getElementById("evType").value          = type;
-    document.getElementById("evBrand").value         = brand;
-    document.getElementById("evColor").value         = color;
-    document.getElementById("editVehicleForm").action = "/vehicles/" + id + "/edit";
-    document.getElementById("editVehicleModal").classList.add("open");
-  };
+  var PLATE_REGIONS = <%- JSON.stringify(plateRegionMap) %>;
+
+  function firstLetter(plate) {
+    var u = (plate || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var m = u.match(/[A-Z]/);
+    return m ? m[0] : null;
+  }
+
+  function regionHint(plate) {
+    var L = firstLetter(plate);
+    if (!L) return "";
+    var r = PLATE_REGIONS[L];
+    return L + " → " + (r || "verify at LTO");
+  }
+
+  function wirePlateLive(input, hintEl) {
+    if (!input || !hintEl) return;
+    function tick() { hintEl.textContent = input.value ? regionHint(input.value) : ""; }
+    input.addEventListener("input", tick);
+    tick();
+  }
+
+  wirePlateLive(document.getElementById("addPlate"), document.getElementById("addPlateHint"));
+  wirePlateLive(document.getElementById("evPlate"), document.getElementById("evPlateHint"));
+
+  document.querySelectorAll(".js-ev-open").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var d = JSON.parse(decodeURIComponent(btn.getAttribute("data-ev")));
+      document.getElementById("evTitle").textContent = "Edit — " + d.plate_number;
+      document.getElementById("evOwner").value = d.owner_id;
+      document.getElementById("evPlate").value = d.plate_number;
+      document.getElementById("evType").value = d.vehicle_type;
+      document.getElementById("evBrand").value = d.brand;
+      document.getElementById("evModel").value = d.vehicle_model;
+      document.getElementById("evYear").value = d.year_model || "";
+      document.getElementById("evPower").value = d.powertrain;
+      document.getElementById("evColor").value = d.color;
+      var hex = (d.color_hex && /^#[0-9A-Fa-f]{6}$/.test(d.color_hex)) ? d.color_hex : "#64748b";
+      document.getElementById("evColorHex").value = hex;
+      document.getElementById("editVehicleForm").action = "/vehicles/" + d.vehicle_id + "/edit";
+      document.getElementById("evPlateHint").textContent = regionHint(d.plate_number);
+      document.getElementById("editVehicleModal").classList.add("open");
+    });
+  });
 
   window.closeModal = function (id) {
     document.getElementById(id).classList.remove("open");
@@ -170,10 +235,8 @@
         <tr>
           <th>ID</th>
           <th>Owner</th>
-          <th>Plate Number</th>
-          <th>Type</th>
-          <th>Brand</th>
-          <th>Color</th>
+          <th>Plate</th>
+          <th>Class</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -182,10 +245,8 @@
           <tr style="opacity:0.6;">
             <td style="color:var(--muted);">#<%= vehicle.vehicle_id %></td>
             <td><%= vehicle.owner_name %></td>
-            <td><%= vehicle.plate_number %></td>
+            <td><%= formatPlate(vehicle.plate_number) %></td>
             <td><span class="badge badge-gray"><%= vehicle.vehicle_type %></span></td>
-            <td><%= vehicle.brand || '—' %></td>
-            <td><%= vehicle.color %></td>
             <td>
               <form method="POST" action="/vehicles/<%= vehicle.vehicle_id %>/restore">
                 <button type="submit" class="btn-edit-sm">Restore</button>

@@ -376,6 +376,14 @@ button:hover { opacity: 0.86; }
 .stat-value.purple { color: #5e35b1; }
 .stat-value.orange { color: #b34a00; }
 
+.stat-sublabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.35;
+}
+
 /* ── Tables ────────────────────────────────────────────── */
 .table-wrap {
   border-radius: 14px;
@@ -683,8 +691,9 @@ tr:hover td      { background: #fbfbfd; }
   padding: 12px 14px;
   font-size: 12px;
   line-height: 1.7;
-  white-space: nowrap;
-  min-width: 220px;
+  white-space: normal;
+  min-width: 240px;
+  max-width: 340px;
   pointer-events: none;
   opacity: 0;
   transform: translateY(-100%);
@@ -694,8 +703,27 @@ tr:hover td      { background: #fbfbfd; }
 
 .pm-tip-global.pm-tip-show { opacity: 1; }
 
-.pmt-row { display: flex; justify-content: space-between; gap: 16px; }
-.pmt-row span { color: #9ca3af; }
+.pmt-row { display: flex; justify-content: space-between; gap: 12px; }
+.pmt-row span { color: #9ca3af; flex-shrink: 0; }
+.pmt-row strong { text-align: right; font-weight: 600; max-width: 200px; }
+
+/* Empty bay: show slot class (car / motorcycle / …), not dimensions */
+.pmap-type-meta {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 1;
+  max-width: 88px;
+  text-align: center;
+  line-height: 1.15;
+}
 
 .pm-legend {
   display: flex;
@@ -782,12 +810,21 @@ tr:hover td      { background: #fbfbfd; }
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7));
 }
 
-/* Car – bottom row (nose toward lane = nose at top of slot) */
+/* Bottom row (nose toward lane = nose at top of slot after flip) */
 .pmap-car-flip {
   top: auto;
   bottom: 8px;
   transform: translateX(-50%) rotate(180deg);
 }
+
+.pmap-veh-car { width: 72px; }
+.pmap-veh-motorcycle { width: 50px; top: 18px; }
+.pmap-row-bot .pmap-veh-motorcycle.pmap-car-flip {
+  top: auto;
+  bottom: 18px;
+}
+.pmap-veh-van { width: 74px; }
+.pmap-veh-truck { width: 76px; }
 
 /* Plate + brand label overlaid on occupied slot */
 .pmap-car-label {

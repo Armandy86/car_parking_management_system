@@ -3,6 +3,62 @@ const express = require("express");
 const path = require("path");
 const session = require("express-session");
 const { initializeDatabase } = require("./db");
+const {
+  formatPlateDisplay,
+  plateStorageFormat,
+  plateRegionLabel,
+  FIRST_LETTER_TO_REGION
+} = require("./plateRegion");
+const { resolveVehicleColorHex, isLightBodyHex } = require("./colorResolve");
+const { defaultDimensionsForSlotType } = require("./slotDefaults");
+
+/** Coerce MySQL COUNT/SUM (may be string or bigint) for safe EJS output */
+function normalizeDashboardStats(row) {
+  const z = (v) => {
+    if (v == null || v === "") return 0;
+    if (typeof v === "bigint") return Number(v);
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  if (!row) {
+    return {
+      owners_count: 0,
+      vehicles_count: 0,
+      slots_count: 0,
+      currently_parked: 0,
+      total_revenue: 0,
+      available_bays: null
+    };
+  }
+  const rev = row.total_revenue != null ? Number(row.total_revenue) : 0;
+  return {
+    owners_count: z(row.owners_count),
+    vehicles_count: z(row.vehicles_count),
+    slots_count: z(row.slots_count),
+    currently_parked: z(row.currently_parked),
+    total_revenue: Number.isFinite(rev) ? rev : 0,
+    available_bays: row.available_bays != null ? z(row.available_bays) : null
+  };
+}
+
+function parseVehiclePayload(body) {
+  const plate = plateStorageFormat(body.plate_number || "");
+  const powertrain = ["electric", "gasoline", "diesel", "hybrid"].includes(
+    String(body.powertrain || "").toLowerCase()
+  )
+    ? String(body.powertrain).toLowerCase()
+    : "gasoline";
+  let year_model = null;
+  if (body.year_model !== undefined && body.year_model !== "") {
+    const y = parseInt(body.year_model, 10);
+    if (!Number.isNaN(y) && y >= 1900 && y <= 2099) year_model = y;
+  }
+  const vehicle_model = (body.vehicle_model || "").trim() || null;
+  const brand = (body.brand || "").trim() || null;
+  const color = (body.color || "").trim() || "Unknown";
+  const color_hex = resolveVehicleColorHex(color, body.color_hex);
+  return { plate, powertrain, year_model, vehicle_model, brand, color, color_hex };
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,6 +85,12 @@ app.use((req, res, next) => {
   res.locals.currentUser = req.session.user || null;
   res.locals.flash = req.session.flash || null;
   res.locals.currentPath = req.path;
+  res.locals.formatPlate = formatPlateDisplay;
+  res.locals.plateRegion = plateRegionLabel;
+  res.locals.carPaint = (name, hex) => {
+    const body = resolveVehicleColorHex(name, hex);
+    return { body, windowLight: isLightBodyHex(body) };
+  };
   delete req.session.flash;
   next();
 });
@@ -88,19 +150,65 @@ app.post("/logout", (req, res) => {
   });
 });
 
-app.get("/dashboard", requireAuth, async (req, res) => {
-  const db = await initializeDatabase();
+app.get("/dashboard", requireAuth, async (req, res, next) => {
+  try {
+    const db = await initializeDatabase();
+    const filterLocIdRaw = req.query.location_id ? Number(req.query.location_id) : null;
+    const filterLocId = filterLocIdRaw && !Number.isNaN(filterLocIdRaw) ? filterLocIdRaw : null;
+    const locations = await db.all(
+      "SELECT location_id, name, short_code, city, region_ph FROM locations WHERE is_archived = 0 ORDER BY name ASC"
+    );
+    const selectedLocation =
+      filterLocId && locations.find((l) => Number(l.location_id) === Number(filterLocId))
+        ? locations.find((l) => Number(l.location_id) === Number(filterLocId))
+        : null;
 
-  const stats = await db.get(`
-    SELECT
-      (SELECT COUNT(*) FROM owners) AS owners_count,
-      (SELECT COUNT(*) FROM vehicles) AS vehicles_count,
-      (SELECT COUNT(*) FROM parking_slots) AS slots_count,
-      (SELECT COUNT(*) FROM parking_records WHERE status = 'parked') AS currently_parked,
-      (SELECT IFNULL(SUM(total_fee), 0) FROM parking_records WHERE status = 'completed') AS total_revenue
-  `);
+    let stats;
+    if (filterLocId && selectedLocation) {
+      const lid = filterLocId;
+      stats = await db.get(
+        `
+      SELECT
+        (SELECT COUNT(DISTINCT v.owner_id) FROM parking_records pr
+          INNER JOIN parking_slots ps ON pr.slot_id = ps.slot_id
+          INNER JOIN vehicles v ON pr.vehicle_id = v.vehicle_id
+          WHERE pr.status = 'parked' AND ps.location_id = ? AND ps.is_archived = 0) AS owners_count,
+        (SELECT COUNT(*) FROM parking_records pr
+          INNER JOIN parking_slots ps ON pr.slot_id = ps.slot_id
+          WHERE pr.status = 'parked' AND ps.location_id = ? AND ps.is_archived = 0) AS vehicles_count,
+        (SELECT COUNT(*) FROM parking_slots WHERE location_id = ? AND is_archived = 0) AS slots_count,
+        (SELECT COUNT(*) FROM parking_records pr
+          INNER JOIN parking_slots ps ON pr.slot_id = ps.slot_id
+          WHERE pr.status = 'parked' AND ps.location_id = ? AND ps.is_archived = 0) AS currently_parked,
+        (SELECT IFNULL(SUM(pr.total_fee), 0) FROM parking_records pr
+          INNER JOIN parking_slots ps ON pr.slot_id = ps.slot_id
+          WHERE pr.status = 'completed' AND ps.location_id = ?) AS total_revenue,
+        (SELECT COUNT(*) FROM parking_slots WHERE location_id = ? AND is_archived = 0 AND slot_status = 'available') AS available_bays
+    `,
+        [lid, lid, lid, lid, lid, lid]
+      );
+    } else {
+      stats = await db.get(`
+      SELECT
+        (SELECT COUNT(*) FROM owners WHERE is_archived = 0) AS owners_count,
+        (SELECT COUNT(*) FROM vehicles WHERE is_archived = 0) AS vehicles_count,
+        (SELECT COUNT(*) FROM parking_slots WHERE is_archived = 0) AS slots_count,
+        (SELECT COUNT(*) FROM parking_records WHERE status = 'parked') AS currently_parked,
+        (SELECT IFNULL(SUM(total_fee), 0) FROM parking_records WHERE status = 'completed') AS total_revenue,
+        NULL AS available_bays
+    `);
+    }
+    stats = normalizeDashboardStats(stats);
 
-  const recentRecords = await db.all(`
+    const recentParams = [];
+    let recentWhere =
+      "WHERE ps.is_archived = 0 AND EXISTS (SELECT 1 FROM locations loc WHERE loc.location_id = ps.location_id AND loc.is_archived = 0)";
+    if (filterLocId && selectedLocation) {
+      recentWhere += " AND ps.location_id = ?";
+      recentParams.push(filterLocId);
+    }
+    const recentRecords = await db.all(
+      `
     SELECT
       pr.record_id,
       v.plate_number,
@@ -112,32 +220,52 @@ app.get("/dashboard", requireAuth, async (req, res) => {
     FROM parking_records pr
     INNER JOIN vehicles v ON pr.vehicle_id = v.vehicle_id
     INNER JOIN parking_slots ps ON pr.slot_id = ps.slot_id
+    ${recentWhere}
     ORDER BY pr.record_id DESC
     LIMIT 8
-  `);
+  `,
+      recentParams
+    );
 
-  const mapSlots = await db.all(`
+  const mapParams = [];
+  let mapWhere = "WHERE ps.is_archived = 0 AND l.is_archived = 0";
+  if (selectedLocation) {
+    mapWhere += " AND ps.location_id = ?";
+    mapParams.push(filterLocId);
+  }
+  const mapSlots = await db.all(
+    `
     SELECT
       ps.slot_id,
       ps.slot_number,
       ps.slot_type,
       ps.slot_status,
+      ps.location_id,
+      l.name AS location_name,
+      l.region_ph AS location_region,
       pr.record_id,
       pr.entry_time,
       v.vehicle_id,
       v.plate_number,
       v.vehicle_type,
       v.brand,
+      v.vehicle_model,
+      v.year_model,
+      v.powertrain,
       v.color,
+      v.color_hex,
       CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM parking_slots ps
+    INNER JOIN locations l ON ps.location_id = l.location_id
     LEFT JOIN parking_records pr
       ON ps.slot_id = pr.slot_id AND pr.status = 'parked'
     LEFT JOIN vehicles v ON pr.vehicle_id = v.vehicle_id
     LEFT JOIN owners o ON v.owner_id = o.owner_id
-    WHERE ps.is_archived = 0
+    ${mapWhere}
     ORDER BY ps.slot_number ASC
-  `);
+  `,
+    mapParams
+  );
 
   const availableVehicles = await db.all(`
     SELECT
@@ -145,6 +273,8 @@ app.get("/dashboard", requireAuth, async (req, res) => {
       v.plate_number,
       v.vehicle_type,
       v.brand,
+      v.vehicle_model,
+      v.powertrain,
       CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM vehicles v
     INNER JOIN owners o ON v.owner_id = o.owner_id
@@ -159,16 +289,27 @@ app.get("/dashboard", requireAuth, async (req, res) => {
   const emptyCount = mapSlots.filter((s) => !s.record_id && s.slot_status === "available").length;
   const maintenanceCount = mapSlots.filter((s) => s.slot_status === "maintenance").length;
 
-  return res.render("dashboard", {
-    title: "Dashboard",
-    stats,
-    recentRecords,
-    mapSlots,
-    availableVehicles,
-    filledCount,
-    emptyCount,
-    maintenanceCount
-  });
+    const dashboardBack =
+      selectedLocation != null ? `/dashboard?location_id=${encodeURIComponent(String(filterLocId))}` : "/dashboard";
+
+    return res.render("dashboard", {
+      title: "Dashboard",
+      stats,
+      recentRecords,
+      mapSlots,
+      availableVehicles,
+      filledCount,
+      emptyCount,
+      maintenanceCount,
+      locations,
+      filterLocId: selectedLocation ? filterLocId : null,
+      selectedLocationName: selectedLocation ? selectedLocation.name : null,
+      locationScope: !!selectedLocation,
+      dashboardBack
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 app.get("/parking-spaces", requireAuth, async (req, res) => {
@@ -185,13 +326,16 @@ app.get("/parking-spaces", requireAuth, async (req, res) => {
       v.vehicle_id,
       v.plate_number,
       v.color,
+      v.color_hex,
       CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM parking_slots ps
+    INNER JOIN locations loc ON ps.location_id = loc.location_id
     LEFT JOIN parking_records pr
       ON ps.slot_id = pr.slot_id
       AND pr.status = 'parked'
     LEFT JOIN vehicles v ON pr.vehicle_id = v.vehicle_id
     LEFT JOIN owners o ON v.owner_id = o.owner_id
+    WHERE ps.is_archived = 0 AND loc.is_archived = 0
     ORDER BY ps.slot_number ASC
   `);
 
@@ -249,6 +393,61 @@ app.post("/owners/:id/restore", requireAuth, async (req, res) => {
   return res.redirect("/owners");
 });
 
+app.get("/locations", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const locations = await db.all(
+    "SELECT * FROM locations WHERE is_archived = 0 ORDER BY name ASC"
+  );
+  const archived = await db.all(
+    "SELECT * FROM locations WHERE is_archived = 1 ORDER BY name ASC"
+  );
+  return res.render("locations", { title: "Parking Locations", locations, archived });
+});
+
+app.post("/locations", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const { name, short_code, address_line, city, province, region_ph } = req.body;
+  await db.run(
+    `INSERT INTO locations (name, short_code, address_line, city, province, region_ph)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      name.trim(),
+      short_code?.trim() || null,
+      address_line?.trim() || null,
+      city?.trim() || null,
+      province?.trim() || null,
+      region_ph?.trim() || null
+    ]
+  );
+  req.session.flash = { type: "success", message: "Location added." };
+  return res.redirect("/locations");
+});
+
+app.post("/locations/:id/archive", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  const busy = await db.get(
+    `SELECT slot_id FROM parking_slots WHERE location_id = ? AND is_archived = 0 LIMIT 1`,
+    [req.params.id]
+  );
+  if (busy) {
+    req.session.flash = {
+      type: "error",
+      message: "Cannot archive a location that still has parking slots. Archive or reassign slots first."
+    };
+    return res.redirect("/locations");
+  }
+  await db.run("UPDATE locations SET is_archived = 1 WHERE location_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Location archived." };
+  return res.redirect("/locations");
+});
+
+app.post("/locations/:id/restore", requireAuth, async (req, res) => {
+  const db = await initializeDatabase();
+  await db.run("UPDATE locations SET is_archived = 0 WHERE location_id = ?", [req.params.id]);
+  req.session.flash = { type: "success", message: "Location restored." };
+  return res.redirect("/locations");
+});
+
 app.get("/vehicles", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
   const vehicles = await db.all(`
@@ -266,16 +465,37 @@ app.get("/vehicles", requireAuth, async (req, res) => {
     ORDER BY v.vehicle_id DESC
   `);
   const owners = await db.all("SELECT owner_id, first_name, last_name FROM owners WHERE is_archived = 0 ORDER BY last_name ASC");
-  return res.render("vehicles", { title: "Vehicles", vehicles, archived, owners });
+  return res.render("vehicles", {
+    title: "Vehicles",
+    vehicles,
+    archived,
+    owners,
+    plateRegionMap: FIRST_LETTER_TO_REGION
+  });
 });
 
 app.post("/vehicles", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const { owner_id, plate_number, vehicle_type, brand, color } = req.body;
+  const { owner_id, vehicle_type } = req.body;
+  const v = parseVehiclePayload(req.body);
+  if (!v.plate) {
+    req.session.flash = { type: "error", message: "Plate number is required." };
+    return res.redirect("/vehicles");
+  }
   await db.run(
-    `INSERT INTO vehicles (owner_id, plate_number, vehicle_type, brand, color)
-     VALUES (?, ?, ?, ?, ?)`,
-    [owner_id, plate_number.toUpperCase(), vehicle_type, brand || null, color]
+    `INSERT INTO vehicles (owner_id, plate_number, vehicle_type, brand, vehicle_model, year_model, powertrain, color, color_hex)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      owner_id,
+      v.plate,
+      vehicle_type,
+      v.brand,
+      v.vehicle_model,
+      v.year_model,
+      v.powertrain,
+      v.color,
+      v.color_hex
+    ]
   );
   req.session.flash = { type: "success", message: "Vehicle added successfully." };
   return res.redirect("/vehicles");
@@ -283,11 +503,27 @@ app.post("/vehicles", requireAuth, async (req, res) => {
 
 app.post("/vehicles/:id/edit", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const { owner_id, plate_number, vehicle_type, brand, color } = req.body;
+  const { owner_id, vehicle_type } = req.body;
+  const v = parseVehiclePayload(req.body);
+  if (!v.plate) {
+    req.session.flash = { type: "error", message: "Plate number is required." };
+    return res.redirect("/vehicles");
+  }
   await db.run(
-    `UPDATE vehicles SET owner_id=?, plate_number=?, vehicle_type=?, brand=?, color=?
+    `UPDATE vehicles SET owner_id=?, plate_number=?, vehicle_type=?, brand=?, vehicle_model=?, year_model=?, powertrain=?, color=?, color_hex=?
      WHERE vehicle_id=?`,
-    [owner_id, plate_number.toUpperCase(), vehicle_type, brand || null, color, req.params.id]
+    [
+      owner_id,
+      v.plate,
+      vehicle_type,
+      v.brand,
+      v.vehicle_model,
+      v.year_model,
+      v.powertrain,
+      v.color,
+      v.color_hex,
+      req.params.id
+    ]
   );
   req.session.flash = { type: "success", message: "Vehicle updated successfully." };
   return res.redirect("/vehicles");
@@ -317,20 +553,58 @@ app.post("/vehicles/:id/restore", requireAuth, async (req, res) => {
 
 app.get("/slots", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const slots   = await db.all("SELECT * FROM parking_slots WHERE is_archived = 0 ORDER BY slot_number ASC");
-  const archived = await db.all("SELECT * FROM parking_slots WHERE is_archived = 1 ORDER BY slot_number ASC");
-  return res.render("slots", { title: "Parking Slots", slots, archived });
+  const slots = await db.all(`
+    SELECT ps.*, l.name AS location_name, l.short_code AS location_code
+    FROM parking_slots ps
+    INNER JOIN locations l ON ps.location_id = l.location_id
+    WHERE ps.is_archived = 0
+    ORDER BY ps.slot_number ASC
+  `);
+  const archived = await db.all(`
+    SELECT ps.*, l.name AS location_name
+    FROM parking_slots ps
+    INNER JOIN locations l ON ps.location_id = l.location_id
+    WHERE ps.is_archived = 1
+    ORDER BY ps.slot_number ASC
+  `);
+  const locations = await db.all(
+    "SELECT location_id, name, short_code FROM locations WHERE is_archived = 0 ORDER BY name ASC"
+  );
+  return res.render("slots", { title: "Parking Slots", slots, archived, locations });
 });
 
 app.post("/slots", requireAuth, async (req, res) => {
   const db = await initializeDatabase();
-  const { slot_number, slot_type, slot_status } = req.body;
-  await db.run(
-    `INSERT INTO parking_slots (slot_number, slot_type, slot_status)
-     VALUES (?, ?, ?)`,
-    [slot_number.toUpperCase(), slot_type, slot_status]
-  );
-  req.session.flash = { type: "success", message: "Parking slot added." };
+  const { slot_number, slot_type, slot_status, location_id } = req.body;
+  const locId = location_id ? Number(location_id) : 1;
+  const dims = defaultDimensionsForSlotType(slot_type);
+  let len = dims.length_m;
+  let wid = dims.width_m;
+  if (Number.isNaN(len) || len <= 0) len = defaultDimensionsForSlotType("car").length_m;
+  if (Number.isNaN(wid) || wid <= 0) wid = defaultDimensionsForSlotType("car").width_m;
+  const num = String(slot_number || "")
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  if (!num) {
+    req.session.flash = { type: "error", message: "Slot number is required." };
+    return res.redirect("/slots");
+  }
+  try {
+    await db.run(
+      `INSERT INTO parking_slots (location_id, slot_number, slot_type, slot_status, slot_length_m, slot_width_m)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [locId, num, slot_type, slot_status, len, wid]
+    );
+    req.session.flash = { type: "success", message: "Parking slot added." };
+  } catch (err) {
+    const dup = err && (err.code === "ER_DUP_ENTRY" || err.errno === 1062);
+    req.session.flash = {
+      type: "error",
+      message: dup
+        ? `Slot "${num}" already exists at this location. Choose another number or a different location.`
+        : "Could not save the parking slot.",
+    };
+  }
   return res.redirect("/slots");
 });
 
@@ -380,6 +654,10 @@ app.get("/records", requireAuth, async (req, res) => {
       pr.record_id,
       v.plate_number,
       v.vehicle_type,
+      v.brand,
+      v.vehicle_model,
+      v.year_model,
+      v.powertrain,
       ps.slot_number,
       pr.entry_time,
       pr.status
@@ -394,6 +672,7 @@ app.get("/records", requireAuth, async (req, res) => {
     SELECT
       pr.record_id,
       v.plate_number,
+      v.vehicle_type,
       ps.slot_number,
       pr.entry_time,
       pr.exit_time,
@@ -410,16 +689,20 @@ app.get("/records", requireAuth, async (req, res) => {
   `);
 
   const vehicles = await db.all(`
-    SELECT v.vehicle_id, v.plate_number, v.vehicle_type, CONCAT(o.first_name, ' ', o.last_name) AS owner_name
+    SELECT v.vehicle_id, v.plate_number, v.vehicle_type, v.brand, v.vehicle_model, v.year_model, v.powertrain,
+           CONCAT(o.first_name, ' ', o.last_name) AS owner_name
     FROM vehicles v
     INNER JOIN owners o ON v.owner_id = o.owner_id
+    WHERE v.is_archived = 0 AND o.is_archived = 0
     ORDER BY v.plate_number ASC
   `);
 
   const slots = await db.all(`
-    SELECT * FROM parking_slots
-    WHERE slot_status = 'available'
-    ORDER BY slot_number ASC
+    SELECT ps.*, l.name AS location_name
+    FROM parking_slots ps
+    INNER JOIN locations l ON ps.location_id = l.location_id
+    WHERE ps.slot_status = 'available' AND ps.is_archived = 0 AND l.is_archived = 0
+    ORDER BY l.name ASC, ps.slot_number ASC
   `);
 
   return res.render("records", {
@@ -553,12 +836,14 @@ app.post("/users", requireAuth, requireAdmin, async (req, res) => {
 
 app.use((error, req, res, next) => {
   console.error(error);
-  req.session.flash = {
-    type: "error",
-    message: "An unexpected error occurred. Please review the submitted data."
-  };
+  const detail =
+    process.env.NODE_ENV === "development" && error && error.message
+      ? String(error.message)
+      : "An unexpected error occurred. Please review the submitted data.";
+  req.session.flash = { type: "error", message: detail };
   if (!req.session.user) return res.redirect("/login");
-  return res.redirect("back");
+  /* Avoid broken Referrer loops; send authenticated users to a known page */
+  return res.redirect("/dashboard");
 });
 
 initializeDatabase()

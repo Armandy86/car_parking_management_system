@@ -11,7 +11,7 @@
         <option value="">Select vehicle</option>
         <% vehicles.forEach((vehicle) => { %>
           <option value="<%= vehicle.vehicle_id %>">
-            <%= vehicle.plate_number %> — <%= vehicle.vehicle_type %> (<%= vehicle.owner_name %>)
+            <%= formatPlate(vehicle.plate_number) %> · <%= [vehicle.brand, vehicle.vehicle_model, vehicle.year_model].filter(Boolean).join(" ") || vehicle.vehicle_type %> — <%= vehicle.powertrain %> (<%= vehicle.owner_name %>)
           </option>
         <% }) %>
       </select>
@@ -21,7 +21,7 @@
       <select name="slot_id" required>
         <option value="">Select slot</option>
         <% slots.forEach((slot) => { %>
-          <option value="<%= slot.slot_id %>"><%= slot.slot_number %> — <%= slot.slot_type %></option>
+          <option value="<%= slot.slot_id %>"><%= slot.location_name %> · <%= slot.slot_number %> — <%= slot.slot_type %> (<%= Number(slot.slot_length_m).toFixed(1) %>×<%= Number(slot.slot_width_m).toFixed(1) %> m)</option>
         <% }) %>
       </select>
     </div>
@@ -42,8 +42,9 @@
         <thead>
           <tr>
             <th>Record</th>
-            <th>Plate Number</th>
-            <th>Type</th>
+            <th>Plate</th>
+            <th>LTO region</th>
+            <th>Vehicle</th>
             <th>Slot</th>
             <th>Entry Time</th>
             <th>Check Out</th>
@@ -53,8 +54,12 @@
           <% activeRecords.forEach((record) => { %>
             <tr>
               <td style="color:var(--muted);">#<%= record.record_id %></td>
-              <td><strong><%= record.plate_number %></strong></td>
-              <td><span class="badge badge-gray"><%= record.vehicle_type %></span></td>
+              <td><strong><%= formatPlate(record.plate_number) %></strong></td>
+              <td style="font-size:12px; max-width:150px;"><%= plateRegion(record.plate_number) %></td>
+              <td style="font-size:13px;">
+                <span class="badge badge-gray"><%= record.vehicle_type %></span>
+                <div style="color:var(--muted); margin-top:4px;"><%= [record.brand, record.vehicle_model, record.year_model].filter(Boolean).join(" ") %> · <%= record.powertrain %></div>
+              </td>
               <td><%= record.slot_number %></td>
               <td><%= record.entry_time %></td>
               <td>
@@ -85,7 +90,8 @@
       <thead>
         <tr>
           <th>Record</th>
-          <th>Plate Number</th>
+          <th>Plate</th>
+          <th>LTO region</th>
           <th>Slot</th>
           <th>Entry</th>
           <th>Exit</th>
@@ -95,12 +101,13 @@
       </thead>
       <tbody>
         <% if (completedRecords.length === 0) { %>
-          <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No completed records yet.</td></tr>
+          <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:28px;">No completed records yet.</td></tr>
         <% } %>
         <% completedRecords.forEach((record) => { %>
           <tr>
             <td style="color:var(--muted);">#<%= record.record_id %></td>
-            <td><strong><%= record.plate_number %></strong></td>
+            <td><strong><%= formatPlate(record.plate_number) %></strong></td>
+            <td style="font-size:12px;"><%= plateRegion(record.plate_number) %></td>
             <td><%= record.slot_number %></td>
             <td><%= record.entry_time %></td>
             <td><%= record.exit_time %></td>

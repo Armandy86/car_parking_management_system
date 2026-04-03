@@ -1,22 +1,10 @@
 <%- include("partials/header", { title }) %>
 
-<%
-  const sMap = {};
-  mapSlots.forEach(slot => {
-    const m = slot.slot_number.match(/^([A-Za-z]+)/);
-    const k = m ? m[1].toUpperCase() : "X";
-    if (!sMap[k]) sMap[k] = [];
-    sMap[k].push(slot);
-  });
-  const sKeys = Object.keys(sMap).sort();
-
-  const colorMap = {
-    red:"#ef4444", blue:"#3b82f6", black:"#1e293b", white:"#e2e8f0",
-    silver:"#94a3b8", gray:"#6b7280", grey:"#6b7280", yellow:"#f59e0b",
-    green:"#22c55e", brown:"#92400e", orange:"#f97316", purple:"#7c3aed",
-    pink:"#ec4899", beige:"#d4a574", maroon:"#9f1239", navy:"#1e3a5f"
-  };
-%>
+<% function tipPart(x) { return String(x == null ? "" : x).replace(/\|/g, "·"); } %>
+<% function slotTypeLabel(t) {
+  const m = { car: "Car", motorcycle: "Motorcycle", van: "Van", truck: "Truck" };
+  return m[t] || (t ? String(t).replace(/_/g, " ") : "Slot");
+} %>
 
 <div style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
   <h1 class="page-title" style="margin-bottom:0;">Dashboard</h1>
@@ -26,26 +14,51 @@
   </div>
 </div>
 
+<% const locScope = typeof locationScope !== "undefined" && locationScope; %>
+
+<% if (locations && locations.length > 0) { %>
+<div class="card" style="padding:14px 20px; margin-bottom:16px;">
+  <form method="GET" action="/dashboard" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+    <label for="dashLocationSel" style="font-size:13px; color:var(--text-2); font-weight:600;">Parking location</label>
+    <select id="dashLocationSel" name="location_id" onchange="this.form.submit()" style="max-width:320px; padding:8px 12px; border-radius:8px; border:1px solid var(--line); font-size:13px;">
+      <option value="">All locations</option>
+      <% locations.forEach((loc) => { %>
+        <option value="<%= loc.location_id %>" <%= filterLocId == loc.location_id ? "selected" : "" %>><%= loc.name %><% if (loc.short_code) { %> (<%= loc.short_code %>)<% } %></option>
+      <% }) %>
+    </select>
+    <% if (selectedLocationName) { %>
+      <span style="font-size:13px; color:var(--muted);">Stats, map, and recent activity are scoped to <strong style="color:var(--text);"><%= selectedLocationName %></strong>.</span>
+    <% } else { %>
+      <span style="font-size:13px; color:var(--muted);">Choose a location to see only that site's bays, occupancy, and revenue.</span>
+    <% } %>
+  </form>
+</div>
+<% } %>
+
 
 <div class="stats-row">
   <div class="stat-card">
-    <div class="stat-label">Owners</div>
+    <div class="stat-label"><%= locScope ? "Owners on site" : "Owners" %></div>
     <div class="stat-value"><%= stats.owners_count %></div>
+    <% if (locScope) { %><div class="stat-sublabel">with a vehicle parked now</div><% } %>
   </div>
   <div class="stat-card">
-    <div class="stat-label">Vehicles</div>
-    <div class="stat-value blue"><%= stats.vehicles_count %></div>
+    <div class="stat-label"><%= locScope ? "Vehicles parked" : "Vehicles" %></div>
+    <div class="stat-value blue"><%= locScope ? stats.currently_parked : stats.vehicles_count %></div>
+    <% if (locScope) { %><div class="stat-sublabel">in this location</div><% } %>
   </div>
   <div class="stat-card">
-    <div class="stat-label">Parking Slots</div>
+    <div class="stat-label"><%= locScope ? "Bays at location" : "Parking Slots" %></div>
     <div class="stat-value purple"><%= stats.slots_count %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">Currently Parked</div>
-    <div class="stat-value green"><%= stats.currently_parked %></div>
+    <div class="stat-label"><%= locScope ? "Available bays" : "Currently Parked" %></div>
+    <div class="stat-value green"><%= locScope ? (stats.available_bays != null ? stats.available_bays : 0) : stats.currently_parked %></div>
+    <% if (!locScope) { %><div class="stat-sublabel">all locations</div><% } %>
   </div>
   <div class="stat-card">
     <div class="stat-label">Revenue</div>
+    <% if (locScope) { %><div class="stat-sublabel" style="margin-bottom:4px;">this location (completed)</div><% } %>
     <div class="stat-value orange" style="font-size:19px; margin-top:10px;">
       PHP <%= Number(stats.total_revenue || 0).toFixed(2) %>
     </div>
@@ -56,11 +69,12 @@
 <div class="card" style="padding:0; overflow:hidden;">
 
   
-  <div style="padding:20px 24px 18px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line-light);">
-    <div>
+  <div style="padding:20px 24px 18px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; border-bottom:1px solid var(--line-light); flex-wrap:wrap;">
+    <div style="flex:1; min-width:200px;">
       <h2 style="margin-bottom:3px;">Parking Spaces</h2>
-      <p style="font-size:13px; color:var(--muted); margin:0;">
-        
+      <p style="font-size:13px; color:var(--muted); margin:0 0 10px 0;">
+        Plate paint uses your saved color; empty bays show the slot class. Parked vehicles use a shape for car, motorcycle, van, or truck. Hover for LTO region and details.
+        <% if (selectedLocationName) { %>Showing <strong><%= selectedLocationName %></strong> only — change location above.<% } %>
       </p>
     </div>
     <div style="display:flex; gap:18px; font-size:14px; color:var(--text-2); white-space:nowrap; padding-top:4px;">
@@ -97,47 +111,39 @@
             <%
               const occ        = !!slot.record_id;
               const maint      = slot.slot_status === "maintenance";
-              const raw        = slot.color ? slot.color.toLowerCase().trim() : "";
-              const bodyFill   = colorMap[raw] || (raw || "#475569");
-              const isLight    = ["white","beige","yellow","silver"].includes(raw);
-              const windowFill = isLight ? "#7dd3fc" : "#bae6fd";
+              const paint      = carPaint(slot.color, slot.color_hex);
+              const bodyFill   = paint.body;
+              const windowFill = paint.windowLight ? "#7dd3fc" : "#bae6fd";
+              const specLine   = [slot.brand, slot.vehicle_model, slot.year_model].filter(Boolean).join(" ") || (slot.vehicle_type || "");
+              const tipStr     = occ ? [tipPart(slot.record_id), tipPart(formatPlate(slot.plate_number)), tipPart(plateRegion(slot.plate_number)), tipPart(slot.owner_name), tipPart(specLine), tipPart(slot.powertrain), tipPart(slot.color), tipPart(slot.entry_time)].join("|") : "";
             %>
             <div class="pmap-slot <%= occ ? 'pmap-occ' : maint ? 'pmap-maint' : 'pmap-empty' %>"
               <% if (occ) { %>
                 data-record-id="<%= slot.record_id %>"
-                data-plate="<%= slot.plate_number %>"
+                data-plate="<%= formatPlate(slot.plate_number) %>"
                 data-owner="<%= slot.owner_name %>"
                 data-entry="<%= slot.entry_time %>"
-                data-tip="<%= slot.record_id %>|<%= slot.plate_number %>|<%= slot.owner_name %>|<%= (slot.brand || slot.vehicle_type) %>|<%= slot.color %>|<%= slot.entry_time %>"
+                data-tip="<%= tipStr %>"
               <% } else if (!maint) { %>
                 data-slot-id="<%= slot.slot_id %>"
                 data-slot-number="<%= slot.slot_number %>"
                 data-slot-type="<%= slot.slot_type %>"
+                title="<%= tipPart(slot.location_name) %> — <%= slotTypeLabel(slot.slot_type) %> bay"
               <% } %>
             >
               <% if (occ) { %>
-                <svg class="pmap-car" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="5" y="7"  width="46" height="68" rx="10" fill="<%= bodyFill %>"/>
-                  <rect x="10" y="17" width="36" height="36" rx="6"  fill="rgba(0,0,0,0.2)"/>
-                  <rect x="12" y="19" width="32" height="15" rx="4"  fill="<%= windowFill %>" opacity="0.9"/>
-                  <rect x="12" y="37" width="32" height="12" rx="4"  fill="<%= windowFill %>" opacity="0.5"/>
-                  <rect x="0"  y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                  <rect x="48" y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                  <rect x="0"  y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                  <rect x="48" y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                  <rect x="14" y="8"  width="28" height="3"  rx="1.5" fill="rgba(255,255,255,0.3)"/>
-                  <rect x="13" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
-                  <rect x="33" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
-                  <rect x="14" y="69" width="28" height="3"  rx="1.5" fill="rgba(255,0,0,0.45)"/>
-                </svg>
+                <%- include("partials/pmap-vehicle-svg", { vehicle_type: slot.vehicle_type, bodyFill, windowFill, flip: false }) %>
                 <span class="pmap-car-label">
-                  <strong><%= slot.plate_number %></strong>
-                  <% if (slot.brand) { %><em><%= slot.brand %> · <%= slot.vehicle_type %></em><% } else { %><em><%= slot.vehicle_type %></em><% } %>
+                  <strong><%= formatPlate(slot.plate_number) %></strong>
+                  <em><%= slotTypeLabel(slot.vehicle_type) %> · <%= [slot.brand, slot.vehicle_model].filter(Boolean).join(" ") || "—" %> <% if (slot.powertrain === "electric") { %>(EV)<% } %></em>
                 </span>
               <% } else if (maint) { %>
                 <div class="pmap-maint-icon">M</div>
               <% } %>
               <span class="pmap-num"><%= slot.slot_number %></span>
+              <% if (!occ && !maint) { %>
+                <span class="pmap-type-meta"><%= slotTypeLabel(slot.slot_type) %></span>
+              <% } %>
             </div>
           <% }) %>
         </div>
@@ -155,46 +161,38 @@
               <%
                 const occ2        = !!slot.record_id;
                 const maint2      = slot.slot_status === "maintenance";
-                const raw2        = slot.color ? slot.color.toLowerCase().trim() : "";
-                const bodyFill2   = colorMap[raw2] || (raw2 || "#475569");
-                const isLight2    = ["white","beige","yellow","silver"].includes(raw2);
-                const windowFill2 = isLight2 ? "#7dd3fc" : "#bae6fd";
+                const paint2      = carPaint(slot.color, slot.color_hex);
+                const bodyFill2   = paint2.body;
+                const windowFill2 = paint2.windowLight ? "#7dd3fc" : "#bae6fd";
+                const specLine2   = [slot.brand, slot.vehicle_model, slot.year_model].filter(Boolean).join(" ") || (slot.vehicle_type || "");
+                const tipStr2     = occ2 ? [tipPart(slot.record_id), tipPart(formatPlate(slot.plate_number)), tipPart(plateRegion(slot.plate_number)), tipPart(slot.owner_name), tipPart(specLine2), tipPart(slot.powertrain), tipPart(slot.color), tipPart(slot.entry_time)].join("|") : "";
               %>
               <div class="pmap-slot <%= occ2 ? 'pmap-occ' : maint2 ? 'pmap-maint' : 'pmap-empty' %>"
                 <% if (occ2) { %>
                   data-record-id="<%= slot.record_id %>"
-                  data-plate="<%= slot.plate_number %>"
+                  data-plate="<%= formatPlate(slot.plate_number) %>"
                   data-owner="<%= slot.owner_name %>"
                   data-entry="<%= slot.entry_time %>"
-                  data-tip="<%= slot.record_id %>|<%= slot.plate_number %>|<%= slot.owner_name %>|<%= (slot.brand || slot.vehicle_type) %>|<%= slot.color %>|<%= slot.entry_time %>"
+                  data-tip="<%= tipStr2 %>"
                 <% } else if (!maint2) { %>
                   data-slot-id="<%= slot.slot_id %>"
                   data-slot-number="<%= slot.slot_number %>"
                   data-slot-type="<%= slot.slot_type %>"
+                  title="<%= tipPart(slot.location_name) %> — <%= slotTypeLabel(slot.slot_type) %> bay"
                 <% } %>
               >
                 <span class="pmap-num"><%= slot.slot_number %></span>
                 <% if (occ2) { %>
-                  <svg class="pmap-car pmap-car-flip" viewBox="0 0 56 86" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="5"  y="7"  width="46" height="68" rx="10" fill="<%= bodyFill2 %>"/>
-                    <rect x="10" y="17" width="36" height="36" rx="6"  fill="rgba(0,0,0,0.2)"/>
-                    <rect x="12" y="19" width="32" height="15" rx="4"  fill="<%= windowFill2 %>" opacity="0.9"/>
-                    <rect x="12" y="37" width="32" height="12" rx="4"  fill="<%= windowFill2 %>" opacity="0.5"/>
-                    <rect x="0"  y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                    <rect x="48" y="15" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                    <rect x="0"  y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                    <rect x="48" y="52" width="8"  height="16" rx="3"  fill="#0a0a0a"/>
-                    <rect x="14" y="8"  width="28" height="3"  rx="1.5" fill="rgba(255,255,255,0.3)"/>
-                    <rect x="13" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
-                    <rect x="33" y="9"  width="10" height="4"  rx="2"  fill="#fef08a" opacity="0.9"/>
-                    <rect x="14" y="69" width="28" height="3"  rx="1.5" fill="rgba(255,0,0,0.45)"/>
-                  </svg>
+                  <%- include("partials/pmap-vehicle-svg", { vehicle_type: slot.vehicle_type, bodyFill: bodyFill2, windowFill: windowFill2, flip: true }) %>
                   <span class="pmap-car-label">
-                    <strong><%= slot.plate_number %></strong>
-                    <% if (slot.brand) { %><em><%= slot.brand %> · <%= slot.vehicle_type %></em><% } else { %><em><%= slot.vehicle_type %></em><% } %>
+                    <strong><%= formatPlate(slot.plate_number) %></strong>
+                    <em><%= slotTypeLabel(slot.vehicle_type) %> · <%= [slot.brand, slot.vehicle_model].filter(Boolean).join(" ") || "—" %> <% if (slot.powertrain === "electric") { %>(EV)<% } %></em>
                   </span>
                 <% } else if (maint2) { %>
                   <div class="pmap-maint-icon">M</div>
+                <% } %>
+                <% if (!occ2 && !maint2) { %>
+                  <span class="pmap-type-meta"><%= slotTypeLabel(slot.slot_type) %></span>
                 <% } %>
               </div>
             <% }) %>
@@ -230,13 +228,14 @@
 
 
 <div class="card">
-  <h2>Recent Parking Activity</h2>
+  <h2>Recent Parking Activity<% if (selectedLocationName) { %> <span style="font-size:14px; font-weight:500; color:var(--muted);">— <%= selectedLocationName %></span><% } %></h2>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th>Record</th>
-          <th>Plate Number</th>
+          <th>Plate</th>
+          <th>LTO region</th>
           <th>Slot</th>
           <th>Entry Time</th>
           <th>Exit Time</th>
@@ -247,13 +246,14 @@
       <tbody>
         <% if (recentRecords.length === 0) { %>
           <tr>
-            <td colspan="7" style="text-align:center; color:var(--muted); padding:28px;">No parking records yet.</td>
+            <td colspan="8" style="text-align:center; color:var(--muted); padding:28px;">No parking records yet.</td>
           </tr>
         <% } %>
         <% recentRecords.forEach((record) => { %>
           <tr>
             <td style="color:var(--muted);">#<%= record.record_id %></td>
-            <td><strong><%= record.plate_number %></strong></td>
+            <td><strong><%= formatPlate(record.plate_number) %></strong></td>
+            <td style="font-size:12px; max-width:140px;"><%= plateRegion(record.plate_number) %></td>
             <td><%= record.slot_number %></td>
             <td><%= record.entry_time %></td>
             <td><%= record.exit_time || "—" %></td>
@@ -278,14 +278,14 @@
     <p class="modal-sub">Select a vehicle to assign to this slot.</p>
     <form method="POST" action="/records/check-in" class="grid" style="gap:14px; margin-top:20px;">
       <input type="hidden" name="slot_id"     id="ciSlotId" />
-      <input type="hidden" name="redirect_to" value="/dashboard" />
+      <input type="hidden" name="redirect_to" value="<%= typeof dashboardBack !== 'undefined' ? dashboardBack : '/dashboard' %>" />
       <div>
         <label>Vehicle</label>
         <select name="vehicle_id" id="ciVehicleSelect" required>
           <option value="">Select vehicle</option>
           <% availableVehicles.forEach(v => { %>
             <option value="<%= v.vehicle_id %>" data-type="<%= v.vehicle_type %>">
-              <%= v.plate_number %><% if (v.brand) { %> · <%= v.brand %><% } %> — <%= v.vehicle_type %> (<%= v.owner_name %>)
+              <%= formatPlate(v.plate_number) %> · <%= [v.brand, v.vehicle_model].filter(Boolean).join(" ") || v.vehicle_type %> — <%= v.powertrain %> (<%= v.owner_name %>)
             </option>
           <% }) %>
         </select>
@@ -309,7 +309,7 @@
       <div class="mi-row"><span>Entry Time</span><strong id="coEntry"></strong></div>
     </div>
     <form method="POST" id="checkoutForm" class="grid" style="gap:14px; margin-top:20px;">
-      <input type="hidden" name="redirect_to" value="/dashboard" />
+      <input type="hidden" name="redirect_to" value="<%= typeof dashboardBack !== 'undefined' ? dashboardBack : '/dashboard' %>" />
       <div>
         <label>Payment Method</label>
         <select name="payment_method" required>
@@ -340,14 +340,14 @@
   document.querySelectorAll(".pmap-occ").forEach(function (cell) {
     cell.addEventListener("mouseenter", function () {
       var parts  = (cell.dataset.tip || "").split("|");
-      var labels = ["Record", "Plate", "Owner", "Brand / Type", "Color", "Entry"];
+      var labels = ["Record", "Plate", "LTO region", "Owner", "Brand / model / year", "Powertrain", "Color", "Entry"];
       var html   = "";
       parts.forEach(function (val, i) {
         html += '<div class="pmt-row"><span>' + labels[i] + "</span><strong>" + val + "</strong></div>";
       });
       tip.innerHTML = html;
       var rect = cell.getBoundingClientRect();
-      tip.style.left  = (rect.left + rect.width / 2 - 110 + window.scrollX) + "px";
+      tip.style.left  = (rect.left + rect.width / 2 - 160 + window.scrollX) + "px";
       tip.style.top   = (rect.top  + window.scrollY - 8) + "px";
       tip.classList.add("pm-tip-show");
     });

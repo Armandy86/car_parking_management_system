@@ -1,0 +1,88 @@
+<%- include("partials/header", { title }) %>
+
+<h1 class="page-title">Parking Locations</h1>
+<p style="color:var(--muted); font-size:14px; margin-top:-8px; margin-bottom:20px;">
+  Each parking lot or site. Slots are assigned to a location; the dashboard map can be filtered by location.
+</p>
+
+<div class="card">
+  <h2>Add Location</h2>
+  <form method="POST" action="/locations" class="grid grid-3">
+    <div><label>Site / facility name</label><input name="name" required placeholder="e.g. North Wing Parking" /></div>
+    <div><label>Short code</label><input name="short_code" placeholder="e.g. NORTH" /></div>
+    <div><label>Address line</label><input name="address_line" placeholder="Street / building" /></div>
+    <div><label>City / municipality</label><input name="city" placeholder="e.g. Davao City" /></div>
+    <div><label>Province</label><input name="province" placeholder="e.g. Davao del Sur" /></div>
+    <div><label>Philippine region</label><input name="region_ph" placeholder="e.g. Region XI (Davao)" /></div>
+    <div>
+      <label>&nbsp;</label>
+      <button type="submit">Save Location</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Active Locations</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Code</th>
+          <th>City</th>
+          <th>Region (PH)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (locations.length === 0) { %>
+          <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:28px;">No locations yet.</td></tr>
+        <% } %>
+        <% locations.forEach((loc) => { %>
+          <tr>
+            <td style="color:var(--muted);">#<%= loc.location_id %></td>
+            <td><strong><%= loc.name %></strong></td>
+            <td><%= loc.short_code || "—" %></td>
+            <td><%= loc.city || "—" %></td>
+            <td><%= loc.region_ph || "—" %></td>
+            <td>
+              <form method="POST" action="/locations/<%= loc.location_id %>/archive"
+                    onsubmit="return confirm('Archive this location? All its slots must be archived or moved first.')">
+                <button type="submit" class="btn-archive-sm">Archive</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (archived.length > 0) { %>
+<div class="card">
+  <h2 style="color:var(--muted);">Archived Locations</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Name</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <% archived.forEach((loc) => { %>
+          <tr style="opacity:0.6;">
+            <td>#<%= loc.location_id %></td>
+            <td><%= loc.name %></td>
+            <td>
+              <form method="POST" action="/locations/<%= loc.location_id %>/restore">
+                <button type="submit" class="btn-edit-sm">Restore</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<%- include("partials/footer") %>
